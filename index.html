@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Os meus voos</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+* { box-sizing: border-box; }
+  body { margin: 0; font: 16px system-ui, sans-serif; background: #f4f5f7; color: #1d2733; }
+  header { background: #16364f; color: #fff; padding: 12px 16px; font-size: 20px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .marca-header { display: flex; align-items: center; gap: 10px; }
+  #logo-img { height: 32px; width: 32px; object-fit: contain; border-radius: 6px; background: #ffffff; padding: 2px; display: none; }
+  #logo-svg { width: 32px; height: 32px; flex: 0 0 auto; }
+  #btn-logo { margin: 0; padding: 4px 8px; font-size: 12px; font-weight: 500; background: #264f70; color: #fff; }
+  #btn-logo:hover { background: #33668f; }
+  .camadas-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; font-weight: 400; }
+  .camadas-bar button { margin: 0; padding: 6px 10px; font-size: 13px; background: #264f70; color: #fff; }
+  .camadas-bar button.ativa { background: #ffffff; color: #16364f; font-weight: 600; }
+  main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; }
+  section { flex: 1 1 320px; min-width: 0; }
+  #mapa-wrap { position: relative; }
+  #mapa { height: 420px; border-radius: 8px; }
+  #btn-ecra-inteiro {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 1000;
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    background: #ffffff;
+    color: #16364f;
+    border: 1px solid #c5ccd4;
+    border-radius: 6px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    cursor: pointer;
+  }
+  #btn-ecra-inteiro:hover { background: #f0f4f8; }
+  #mapa-wrap.janela-cheia {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    background: #000;
+    padding: 0;
+  }
+  #mapa-wrap.janela-cheia #mapa {
+    height: 100vh;
+    width: 100vw;
+    border-radius: 0;
+  }
+  #mapa-wrap.janela-cheia #btn-ecra-inteiro {
+    top: 14px;
+    right: 14px;
+    background: #16364f;
+    color: #fff;
+    border-color: #16364f;
+  }
+  .caixa { background: #fff; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  label { display: block; font-size: 14px; margin-top: 8px; }
+  input, select, textarea { width: 100%; padding: 8px; font: inherit; border: 1px solid #c5ccd4; border-radius: 6px; }
+  button { padding: 8px 12px; font: inherit; border: 0; border-radius: 6px; background: #16364f; color: #fff; cursor: pointer; margin: 8px 6px 0 0; }
+  button.claro { background: #e3e7ec; color: #1d2733; }
+  .zona { border-left: 8px solid; }
+  .zona-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .etiqueta-tipo { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: #fff; }
+  .etiqueta-estado { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: #fff; margin-left: 6px; }
+  .zona small { display: block; margin: 4px 0; }
+  .pendente { background: #fdf2f8; border: 1px solid #f5d0fe; border-left: 5px solid #db2777; border-radius: 6px; padding: 8px 10px; margin-top: 8px; }
+  .pendente-titulo { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; color: #9d174d; }
+  .pendente-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #db2777; color: #fff; }
+  .pendente-item { margin-top: 8px; padding: 8px; border-radius: 6px; background: #ffffff; border-left: 4px solid #db2777; }
+  .datas-inline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .datas-inline input[type="date"] { width: auto; padding: 4px 6px; font-size: 14px; }
+  .hist-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border-left: 5px solid;
+    background: #f8fafc;
+    font-size: 13px;
+  }
+  .hist-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 999px;
+    color: #fff;
+    margin-left: 4px;
+  }
+  .hist-edit-box {
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+  }
+  .hist-edit-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .hist-edit-grid input[type="date"],
+  .hist-edit-grid input[type="text"],
+  .hist-edit-grid select {
+    width: auto;
+    min-width: 120px;
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+  .drone-aan-bar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    margin-right: 6px;
+    padding: 4px 8px;
+    background: #f1f5f9;
+    border-radius: 6px;
+  }
+  .drone-aan-bar select {
+    width: auto;
+    padding: 5px 8px;
+    font-size: 13px;
+    background: #fff;
+  }
+  .drone-aan-bar button {
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  #aviso { position: fixed; bottom: 16px; left: 16px; right: 16px; text-align: center; background: #1f7a45; color: #fff; padding: 10px; border-radius: 8px; display: none; z-index: 4000; }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca-header">
+    <img id="logo-img" alt="Logo Os meus voos">
+    <svg id="logo-svg" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="#264f70"/>
+      <path d="M16 6l8 16-8-4-8 4 8-16z" fill="#ffffff"/>
+    </svg>
+    <span>Os meus voos</span>
+    <button type="button" id="btn-logo" title="Escolher imagem de logo">Logo</button>
+    <input type="file" id="input-logo" accept="image/*" style="display:none;">
+  </div>
+  <div class="camadas-bar" id="barra-camadas">
+    <span>Mapa:</span>
+    <button type="button" class="ativa" data-camada="googleHibrido">Google Satélite + ruas</button>
+    <button type="button" data-camada="googleRuas">Google Mapa</button>
+    <button type="button" data-camada="esriSatelite">Esri Satélite</button>
+  </div>
+</header>
+<main>
+  <section>
+    <div id="mapa-wrap">
+      <div id="mapa"></div>
+      <button type="button" id="btn-ecra-inteiro" title="Abrir ou fechar mapa em janela inteira">⛶ Janela inteira</button>
+    </div>
+    <p id="instrucao-mapa">Arrasta o pino vermelho para escolher o centro da zona.</p>
+    <form id="form" class="caixa">
+      <label>Nome da zona <input name="nome" required></label>
+      <label>Distrito <input name="distrito" value="Vila Real"></label>
+      <label>Concelho <input name="concelho" value="Chaves"></label>
+      <label>Tipo de área
+        <select name="tipoArea" id="tipoArea">
+          <option value="Circular" selected>Circular</option>
+          <option value="Poligonal">Poligonal</option>
+          <option value="Rota">Rota</option>
+        </select>
+      </label>
+      <div id="bloco-circular">
+        <label>Raio (metros) <input name="raio" type="number" min="10" value="500"></label>
+        <label>Coordenadas do centro <input name="coords" placeholder="41.7400000, -7.4700000"></label>
+      </div>
+      <div id="bloco-pontos" style="display:none;">
+        <label>Pontos (uma linha por ponto: lat, lng)
+          <textarea name="pontosTexto" id="pontosTexto" rows="4" placeholder="41.7428408, -7.5809097&#10;41.7576967, -7.5620270"></textarea>
+        </label>
+        <button type="button" class="claro" id="desfazer-ponto">Desfazer último ponto</button>
+        <button type="button" class="claro" id="limpar-pontos">Limpar pontos</button>
+      </div>
+      <label>Altura (metros) <input name="altura" type="number" min="1" max="120" value="50" required></label>
+      <label>Data de início <input name="inicio" type="date" required></label>
+      <label>Data de fim <input name="fim" type="date" required></label>
+      <label>Drone (parte do nome na e-AAN)
+        <select name="drone" id="droneSelect">
+          <option value="MINI 4 PRO" selected>MINI 4 PRO</option>
+          <option value="NEO 2">NEO 2</option>
+        </select>
+      </label>
+      <label>Período horário <select name="periodo"><option>Do nascer ao pôr do sol</option><option>Intervalo horário</option></select></label>
+      <label>Tipo de recolha <select name="recolha"><option>Fotografia/ Filmagem / photography / filming</option><option>Ortofotos / Orthophotos</option><option>Outros/Other</option><option>Sensores Não Óticos / Non-optical Sensors</option></select></label>
+      <label>Finalidade <textarea name="finalidade">Filmagens desta área para memória futura</textarea></label>
+      <label>Entidade destinatária <textarea name="entidade">O Próprio</textarea></label>
+      <label>Divulgação das imagens <textarea name="imagens"></textarea></label>
+      <label>Estado
+        <select name="estado">
+          <option>Por submeter</option><option>Submetida</option><option>Deferida</option><option>Indeferida</option>
+        </select>
+      </label>
+      <label>Número do pedido <input name="numero"></label>
+      <button type="submit">Guardar zona</button>
+      <button type="button" class="claro" id="limpar">Nova zona</button>
+    </form>
+  </section>
+  <section>
+    <div id="alertas"></div>
+    <div id="lista"></div>
+    <div class="caixa">
+      <strong>Cópia de segurança</strong><br>
+      <button id="exportar">Guardar cópia</button>
+      <label>Repor uma cópia <input type="file" id="importar" accept=".json"></label>
+    </div>
+  </section>
+</main>
+<div id="aviso"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const CHAVE = 'meus-voos';
+const CENTRO_INICIAL = [41.74, -7.47];
+const COR_ALERTA = '#dc2626';
+const CORES_TIPO = {
+  Circular: '#1d4ed8',
+  Rota: '#d97706',
+  Poligonal: '#15803d'
+};
+const COR_POR_SUBMETER = '#db2777';
+const COR_SUBMETIDA = '#7c3aed';
+const CORES_ESTADO = {
+  'Por submeter': '#db2777',
+  'Submetida': '#7c3aed',
+  'Deferida': '#15803d',
+  'Indeferida': '#dc2626'
+};
+
+const form = document.getElementById('form');
+const tipoSelect = document.getElementById('tipoArea');
+const blocoCircular = document.getElementById('bloco-circular');
+const blocoPontos = document.getElementById('bloco-pontos');
+const pontosTextarea = document.getElementById('pontosTexto');
+const instrucaoMapa = document.getElementById('instrucao-mapa');
+
+let zonas = ler();
+let centro = [...CENTRO_INICIAL];
+let pontos = [];
+let editar = null;
+
+function ler() {
+  try { return JSON.parse(localStorage.getItem(CHAVE)) || []; } catch { return []; }
+}
+function gravar() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(zonas)); }
+  catch { avisar('Não foi possível guardar neste browser'); }
+}
+function avisar(texto) {
+  const a = document.getElementById('aviso');
+  a.textContent = texto;
+  a.style.display = 'block';
+  clearTimeout(a.t);
+  a.t = setTimeout(() => a.style.display = 'none', 2500);
+}
+
+const mapa = L.map('mapa').setView(CENTRO_INICIAL, 15);
+
+// Google Híbrido (Satélite + nomes de ruas, lugares e pontos de interesse)
+const grupoGoogleHibrido = L.layerGroup([
+  L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=pt-PT&x={x}&y={y}&z={z}', {
+    subdomains: ['0', '1', '2', '3'],
+    maxZoom: 21,
+    attribution: 'Imagens &copy; Google'
+  })
+]);
+
+// Google Mapa clássico (ruas e edifícios)
+const grupoGoogleRuas = L.layerGroup([
+  L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=pt-PT&x={x}&y={y}&z={z}', {
+    subdomains: ['0', '1', '2', '3'],
+    maxZoom: 21,
+    attribution: 'Mapa &copy; Google'
+  })
+]);
+
+// Alternativa Esri Satélite + ruas
+const grupoEsriSatelite = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Satélite &copy; Esri'
+  }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Ruas &copy; Esri'
+  }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19,
+    attribution: 'Nomes &copy; Esri'
+  })
+]);
+
+const camadasMapa = {
+  googleHibrido: grupoGoogleHibrido,
+  googleRuas: grupoGoogleRuas,
+  esriSatelite: grupoEsriSatelite
+};
+
+let camadaAtual = camadasMapa.googleHibrido;
+camadaAtual.addTo(mapa);
+
+document.querySelectorAll('#barra-camadas button').forEach(btn => {
+  btn.onclick = () => {
+    const chave = btn.dataset.camada;
+    if (!camadasMapa[chave] || camadasMapa[chave] === camadaAtual) return;
+    mapa.removeLayer(camadaAtual);
+    camadaAtual = camadasMapa[chave];
+    camadaAtual.addTo(mapa);
+    document.querySelectorAll('#barra-camadas button').forEach(b => b.classList.toggle('ativa', b === btn));
+  };
+});
+
+// Botão de janela inteira (com suporte a Escape para sair)
+const mapaWrap = document.getElementById('mapa-wrap');
+const btnEcraInteiro = document.getElementById('btn-ecra-inteiro');
+
+function alternarJanelaInteira(forcar) {
+  const ativar = typeof forcar === 'boolean' ? forcar : !mapaWrap.classList.contains('janela-cheia');
+  mapaWrap.classList.toggle('janela-cheia', ativar);
+  document.body.style.overflow = ativar ? 'hidden' : '';
+  btnEcraInteiro.textContent = ativar ? '✕ Sair da janela inteira' : '⛶ Janela inteira';
+  setTimeout(() => mapa.invalidateSize(), 60);
+}
+
+btnEcraInteiro.onclick = () => alternarJanelaInteira();
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && mapaWrap.classList.contains('janela-cheia')) {
+    alternarJanelaInteira(false);
+  }
+});
+
+const camada = L.layerGroup().addTo(mapa);
+const escolha = L.layerGroup().addTo(mapa);
+
+const texto = c => c.map(n => Number(n).toFixed(7)).join(', ');
+
+// Ícone pino vermelho estilo Google Maps
+const iconePinoVermelho = L.divIcon({
+  className: '',
+  iconSize: [32, 44],
+  iconAnchor: [16, 44],
+  tooltipAnchor: [0, -40],
+  html: `<svg width="32" height="44" viewBox="0 0 30 42" xmlns="http://www.w3.org/2000/svg" style="display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.45));cursor:grab;">
+    <path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 27 15 27s15-15.75 15-27C30 6.716 23.284 0 15 0z" fill="#dc2626" stroke="#991b1b" stroke-width="1"/>
+    <circle cx="15" cy="14.5" r="5.5" fill="#7f1d1d"/>
+  </svg>`
+});
+
+// Marcador arrastável diretamente no mapa (fora de clearLayers para nunca perder o arrasto!)
+const marcadorCentro = L.marker(CENTRO_INICIAL, {
+  draggable: true,
+  icon: iconePinoVermelho,
+  zIndexOffset: 2000
+}).addTo(mapa);
+
+marcadorCentro.on('drag', () => {
+  const pos = marcadorCentro.getLatLng();
+  centro = [pos.lat, pos.lng];
+  form.coords.value = texto(centro);
+});
+
+marcadorCentro.on('dragend', () => {
+  const pos = marcadorCentro.getLatLng();
+  centro = [pos.lat, pos.lng];
+  form.coords.value = texto(centro);
+});
+
+function tipoDaZona(z) {
+  return z.tipoArea || (Array.isArray(z.pontos) && z.pontos.length ? 'Poligonal' : 'Circular');
+}
+
+function corDoTipo(tipo) {
+  return CORES_TIPO[tipo] || '#16364f';
+}
+
+function corDaZona(z, tipo) {
+  if (z.estado === 'Por submeter') return COR_POR_SUBMETER;
+  if (z.estado === 'Submetida') return COR_SUBMETIDA;
+  return corDoTipo(tipo);
+}
+
+function corDoEstado(estado) {
+  return CORES_ESTADO[estado] || '#475569';
+}
+
+function centroDaZona(z) {
+  if (Array.isArray(z.centro) && z.centro.length === 2) return z.centro.map(Number);
+  if (Array.isArray(z.pontos) && z.pontos.length) {
+    const lat = z.pontos.reduce((s, p) => s + Number(p[0]), 0) / z.pontos.length;
+    const lng = z.pontos.reduce((s, p) => s + Number(p[1]), 0) / z.pontos.length;
+    return [lat, lng];
+  }
+  return [...CENTRO_INICIAL];
+}
+
+function atualizarCamposTipo() {
+  const tipo = tipoSelect.value;
+  const circular = tipo === 'Circular';
+  blocoCircular.style.display = circular ? 'block' : 'none';
+  blocoPontos.style.display = circular ? 'none' : 'block';
+  form.raio.required = circular;
+  if (circular) {
+    if (!centro) centro = [...CENTRO_INICIAL];
+    form.coords.value = texto(centro);
+    instrucaoMapa.textContent = 'Arrasta o pino vermelho para escolher o centro da zona.';
+  } else if (tipo === 'Poligonal') {
+    instrucaoMapa.textContent = 'Clica no mapa para adicionar os vértices do polígono (cor: verde, mín. 3 pontos).';
+  } else {
+    instrucaoMapa.textContent = 'Clica no mapa para adicionar os pontos da rota (cor: laranja, mín. 2 pontos).';
+  }
+  marcar();
+}
+
+function lerPontosTexto() {
+  const linhas = pontosTextarea.value.split(/
+?
+/).map(l => l.trim()).filter(Boolean);
+  const res = [];
+  for (const l of linhas) {
+    const n = l.split(/[,;\s]+/).map(Number).filter(Number.isFinite);
+    if (n.length >= 2 && Math.abs(n[0]) <= 90 && Math.abs(n[1]) <= 180) {
+      res.push([n[0], n[1]]);
+    }
+  }
+  pontos = res;
+  marcar();
+}
+
+function marcar() {
+  escolha.clearLayers();
+  const tipo = tipoSelect.value;
+  const cor = corDoTipo(tipo);
+  if (tipo === 'Circular') {
+    if (!centro) centro = [...CENTRO_INICIAL];
+    marcadorCentro.setLatLng(centro);
+    if (!mapa.hasLayer(marcadorCentro)) {
+      marcadorCentro.addTo(mapa);
+    }
+  } else {
+    if (mapa.hasLayer(marcadorCentro)) {
+      mapa.removeLayer(marcadorCentro);
+    }
+    pontos.forEach((p, idx) => {
+      L.circleMarker(p, { radius: 6, color: cor, fillColor: cor, fillOpacity: 1 })
+        .bindTooltip(String(idx + 1), { permanent: true, direction: 'top' })
+        .addTo(escolha);
+    });
+    if (pontos.length >= 2) {
+      if (tipo === 'Poligonal' && pontos.length >= 3) {
+        L.polygon(pontos, { color: cor, fillColor: cor, fillOpacity: 0.22 }).addTo(escolha);
+      } else {
+        L.polyline(pontos, { color: cor, weight: 3 }).addTo(escolha);
+      }
+    }
+    pontosTextarea.value = pontos.map(texto).join('\\n');
+  }
+}
+
+mapa.on('click', e => {
+  if (tipoSelect.value === 'Circular') return;
+  const latlng = [e.latlng.lat, e.latlng.lng];
+  pontos.push(latlng);
+  marcar();
+});
+
+form.coords.addEventListener('change', () => {
+  const n = form.coords.value.split(',').map(Number);
+  if (n.length !== 2 || !n.every(Number.isFinite) || Math.abs(n[0]) > 90 || Math.abs(n[1]) > 180) return avisar('Coordenadas inválidas');
+  centro = n;
+  marcar();
+  mapa.setView(centro, 15);
+});
+tipoSelect.addEventListener('change', atualizarCamposTipo);
+pontosTextarea.addEventListener('change', lerPontosTexto);
+
+document.getElementById('desfazer-ponto').onclick = () => {
+  if (pontos.length) {
+    pontos.pop();
+    marcar();
+  }
+};
+document.getElementById('limpar-pontos').onclick = () => {
+  pontos = [];
+  pontosTextarea.value = '';
+  marcar();
+};
+
+function situacao(z) {
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  const dias = Math.round((new Date(z.fim) - new Date(hoje)) / 86400000);
+  if (z.estado === 'Indeferida') return 'Indeferida';
+  if (dias < 0) return 'Expirada';
+  if (z.estado === 'Por submeter') return 'Por submeter';
+  if (z.estado === 'Submetida') return 'Submetida';
+  if (z.inicio > hoje) return 'Aprovada, começa a ' + data(z.inicio);
+  if (dias <= 12) return 'A terminar: faltam ' + dias + ' dias';
+  return 'Ativa';
+}
+const data = d => d.split('-').reverse().join('/');
+
+// Datas no formato AAAA-MM-DD
+const hojeISO = () => new Date().toLocaleDateString('sv-SE');
+const somar = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+const entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+
+const submetidosHoje = () => zonas.flatMap(z => [z, ...(z.pedidos || [])]).filter(p => p.submetidoEm === hojeISO()).length;
+
+function validarDatas(inicio, fim) {
+  if (!inicio || !fim) return 'Indica as datas de início e fim';
+  if (fim < inicio) return 'A data de fim é anterior ao início';
+  if (inicio.slice(0, 4) !== fim.slice(0, 4)) return 'O pedido tem de começar e acabar no mesmo ano';
+  if (entre(inicio, fim) > 29) return 'Cada pedido tem no máximo 30 dias';
+  return '';
+}
+
+function validarGeometria(tipo, c, pts) {
+  if (tipo === 'Circular') {
+    if (!Array.isArray(c) || c.length !== 2) return 'Arrasta o pino vermelho no mapa para escolher o centro';
+    return '';
+  }
+  if (tipo === 'Poligonal' && pts.length < 3) return 'Uma área Poligonal precisa de pelo menos 3 pontos';
+  if (tipo === 'Rota' && pts.length < 2) return 'Uma área Rota precisa de pelo menos 2 pontos';
+  return '';
+}
+
+function proximasDatas(z) {
+  const minimo = somar(hojeISO(), 10);
+  const refs = [z, ...(z.pendentes || [])].filter(p => p.estado !== 'Indeferida' && p.fim);
+  const ultimoFim = refs.length ? refs.map(p => p.fim).sort().at(-1) : '';
+  let inicio = ultimoFim && somar(ultimoFim, 1) > minimo ? somar(ultimoFim, 1) : minimo;
+  const fimAno = inicio.slice(0, 4) + '-12-31';
+  return { inicio, fim: somar(inicio, 29) < fimAno ? somar(inicio, 29) : fimAno };
+}
+
+function adicionarPendente(z) {
+  z.pendentes = z.pendentes || [];
+  const d = proximasDatas(z);
+  z.pendentes.push({ id: Date.now() + Math.random(), inicio: d.inicio, fim: d.fim });
+  gravar();
+  desenhar();
+  avisar('Pedido preparado: ajusta as datas se quiseres');
+}
+
+function submeterPendente(z, idx) {
+  const p = z.pendentes[idx];
+  const erro = validarDatas(p.inicio, p.fim);
+  if (erro) return avisar(erro);
+  if (z.estado !== 'Por submeter') {
+    z.pedidos = [{ numero: z.numero, inicio: z.inicio, fim: z.fim, estado: z.estado, submetidoEm: z.submetidoEm }, ...(z.pedidos || [])];
+  }
+  z.inicio = p.inicio;
+  z.fim = p.fim;
+  z.numero = '';
+  z.estado = 'Submetida';
+  z.submetidoEm = hojeISO();
+  z.pendentes.splice(idx, 1);
+  gravar();
+  desenhar();
+  avisar('Pedido marcado como submetido');
+}
+
+function passarAoSeguinte(z, datas) {
+  if (z.estado !== 'Por submeter') {
+    z.pedidos = [{ numero: z.numero, inicio: z.inicio, fim: z.fim, estado: z.estado, submetidoEm: z.submetidoEm }, ...(z.pedidos || [])];
+    z.numero = '';
+    z.estado = 'Por submeter';
+    delete z.submetidoEm;
+  }
+  Object.assign(z, datas);
+  gravar(); desenhar();
+}
+
+function republicar(z) {
+  if (submetidosHoje() >= 3) return avisar('Já fizeste 3 pedidos hoje. Tenta amanhã.');
+  const d = proximasDatas(z);
+  if (!confirm('Pedir ' + z.nome + ' de ' + data(d.inicio) + ' a ' + data(d.fim) + '?')) return;
+  passarAoSeguinte(z, d);
+  abrirEAAN(z);
+}
+
+const DRONES_DISPONIVEIS = ['MINI 4 PRO', 'NEO 2'];
+
+function registarEnvioMesmasDatas(z, inicio, fim, droneEscolhido) {
+  if (submetidosHoje() >= 3) return avisar('Já fizeste 3 pedidos hoje. Tenta amanhã.');
+  const erro = validarDatas(inicio, fim);
+  if (erro) return avisar(erro);
+  abrirEAAN(z, { inicio, fim }, droneEscolhido);
+  if (confirm('Registar este envio para ' + droneEscolhido + ' (' + data(inicio) + ' a ' + data(fim) + ') como submetido hoje?')) {
+    z.pedidos = [
+      { numero: '', inicio, fim, estado: 'Submetida', submetidoEm: hojeISO(), drone: droneEscolhido },
+      ...(z.pedidos || [])
+    ];
+    gravar();
+    desenhar();
+    avisar('Envio registado no histórico (' + droneEscolhido + ')');
+  }
+}
+
+function abrirEAAN(z, overrideDatas, overrideDrone) {
+  const tipoArea = tipoDaZona(z);
+  const pts = Array.isArray(z.pontos) ? z.pontos : [];
+  const erroGeom = validarGeometria(tipoArea, z.centro, pts);
+  if (erroGeom) return avisar(erroGeom);
+
+  const inicio = overrideDatas?.inicio || z.inicio;
+  const fim = overrideDatas?.fim || z.fim;
+  const droneEscolhido = overrideDrone || z.drone || 'MINI 4 PRO';
+  const dados = {
+    distrito: z.distrito, concelho: z.concelho, inicio, fim,
+    tipoArea,
+    drone: droneEscolhido, periodo: z.periodo, recolha: z.recolha,
+    finalidade: z.finalidade, entidade: z.entidade, imagens: z.imagens,
+    centro: centroDaZona(z), pontos: pts, raio: z.raio, altura: z.altura || 50
+  };
+  window.open('https://imagensaereas.aan.pt/operators-areas-add#meusvoos=' + encodeURIComponent(JSON.stringify(dados)), '_blank');
+}
+
+function alertas() {
+  const area = document.getElementById('alertas');
+  area.textContent = '';
+  criar('div', 'Pedidos hoje: ' + submetidosHoje() + ' de 3', area).className = 'caixa';
+  for (const z of zonas) {
+    const dias = entre(hojeISO(), z.fim);
+    const qtdPend = (z.pendentes || []).length;
+    let texto = '';
+    if (z.estado === 'Por submeter') texto = z.nome + ': tens um pedido por submeter, com início a ' + data(z.inicio);
+    else if (qtdPend > 0) texto = z.nome + ': tens ' + qtdPend + ' pedido(s) preparado(s) por submeter.';
+    else if (dias < 0) texto = z.nome + ': o último pedido terminou a ' + data(z.fim);
+    else if (dias <= 12) texto = z.nome + ': termina em ' + dias + ' dias. Prepara o próximo pedido.';
+    if (!texto) continue;
+    const el = criar('div', texto, area);
+    el.className = 'caixa zona';
+    el.style.borderColor = COR_ALERTA;
+  }
+}
+
+async function copiar(texto) {
+  try { await navigator.clipboard.writeText(texto); }
+  catch {
+    const t = document.createElement('textarea');
+    t.value = texto;
+    document.body.append(t);
+    t.select();
+    document.execCommand('copy');
+    t.remove();
+  }
+  avisar('Copiado');
+}
+
+function criar(tag, texto, pai) {
+  const el = document.createElement(tag);
+  el.textContent = texto;
+  pai.append(el);
+  return el;
+}
+function botao(texto, pai, acao) {
+  const b = criar('button', texto, pai);
+  b.className = 'claro';
+  b.onclick = acao;
+  return b;
+}
+
+function desenhar() {
+  const lista = document.getElementById('lista');
+  lista.textContent = '';
+  camada.clearLayers();
+  alertas();
+  if (!zonas.length) criar('p', 'Ainda não tens zonas.', lista);
+  for (const z of [...zonas].sort((a, b) => a.fim.localeCompare(b.fim))) {
+    const tipo = tipoDaZona(z);
+    const pts = Array.isArray(z.pontos) ? z.pontos : [];
+    const c = centroDaZona(z);
+    const corTipo = corDoTipo(tipo);
+    const cor = corDaZona(z, tipo);
+    const textoSit = situacao(z);
+
+    if (tipo === 'Circular') {
+      L.circle(c, { radius: Number(z.raio) || 500, color: cor, fillColor: cor, fillOpacity: 0.18 })
+        .bindTooltip(document.createTextNode(z.nome)).addTo(camada);
+    } else if (pts.length >= 2) {
+      if (tipo === 'Poligonal' && pts.length >= 3) {
+        L.polygon(pts, { color: cor, fillColor: cor, fillOpacity: 0.22 })
+          .bindTooltip(document.createTextNode(z.nome)).addTo(camada);
+      } else {
+        L.polyline(pts, { color: cor, weight: 3 })
+          .bindTooltip(document.createTextNode(z.nome)).addTo(camada);
+      }
+    }
+
+    const caixa = criar('div', '', lista);
+    caixa.className = 'caixa zona';
+    caixa.style.borderColor = cor;
+
+    const topo = criar('div', '', caixa);
+    topo.className = 'zona-topo';
+    const tituloEsq = criar('div', '', topo);
+    criar('strong', z.nome, tituloEsq);
+    if (z.estado === 'Por submeter' || z.estado === 'Submetida') {
+      const estBadge = criar('span', z.estado, tituloEsq);
+      estBadge.className = 'etiqueta-estado';
+      estBadge.style.backgroundColor = corDoEstado(z.estado);
+    }
+    const badge = criar('span', tipo, topo);
+    badge.className = 'etiqueta-tipo';
+    badge.style.backgroundColor = corTipo;
+
+    criar('small', textoSit + (tipo === 'Circular' ? ' · ' + z.raio + ' m' : ' · ' + pts.length + ' pts'), caixa);
+    criar('small', data(z.inicio) + ' a ' + data(z.fim) + (z.numero ? ' · N.º ' + z.numero : ''), caixa);
+
+    function blocoAbrirEAAN(pai, onAbrir) {
+      const wrap = criar('div', '', pai);
+      wrap.className = 'drone-aan-bar';
+      const sel = document.createElement('select');
+      const opcoes = [...new Set([z.drone || 'MINI 4 PRO', ...DRONES_DISPONIVEIS])];
+      opcoes.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = d;
+        sel.append(opt);
+      });
+      sel.value = z.drone || 'MINI 4 PRO';
+      const btnAbrir = document.createElement('button');
+      btnAbrir.type = 'button';
+      btnAbrir.textContent = 'Abrir na e-AAN';
+      btnAbrir.onclick = () => onAbrir(sel.value);
+      wrap.append(sel, btnAbrir);
+      return wrap;
+    }
+
+    botao('+ Preparar pedido', caixa, () => adicionarPendente(z));
+    botao('Republicar', caixa, () => republicar(z));
+    if (z.estado === 'Por submeter') {
+      blocoAbrirEAAN(caixa, droneSel => abrirEAAN(z, null, droneSel));
+      botao('Já submeti', caixa, () => {
+        z.estado = 'Submetida'; z.submetidoEm = hojeISO(); gravar(); desenhar();
+      });
+    } else {
+      const outroDrone = (z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
+      botao('Mesmas datas (' + outroDrone + ')', caixa, () => registarEnvioMesmasDatas(z, z.inicio, z.fim, outroDrone));
+      if (z.estado === 'Submetida') {
+        botao('Mover p/ histórico', caixa, () => {
+          if (!confirm('Mover ' + data(z.inicio) + ' a ' + data(z.fim) + ' para o histórico?')) return;
+          z.pedidos = [{ numero: z.numero, inicio: z.inicio, fim: z.fim, estado: z.estado, submetidoEm: z.submetidoEm, drone: z.drone }, ...(z.pedidos || [])];
+          if (Array.isArray(z.pendentes) && z.pendentes.length) {
+            const seguinte = z.pendentes.shift();
+            z.inicio = seguinte.inicio;
+            z.fim = seguinte.fim;
+          } else {
+            const prox = proximasDatas(z);
+            z.inicio = prox.inicio;
+            z.fim = prox.fim;
+          }
+          z.numero = '';
+          z.estado = 'Por submeter';
+          delete z.submetidoEm;
+          gravar();
+          desenhar();
+          avisar('Movido para o histórico');
+        });
+      }
+    }
+    botao('Editar', caixa, () => abrir(z));
+    botao('Apagar', caixa, () => {
+      if (!confirm('Apagar a zona ' + z.nome + '?')) return;
+      zonas = zonas.filter(x => x.id !== z.id);
+      if (editar === z.id) novo();
+      gravar(); desenhar();
+    });
+
+    if (z.pendentes?.length) {
+      const boxPend = criar('div', '', caixa);
+      boxPend.className = 'pendente';
+      const pendTopo = criar('div', '', boxPend);
+      pendTopo.className = 'pendente-titulo';
+      criar('strong', 'Pedidos preparados por submeter (' + z.pendentes.length + ')', pendTopo);
+      const pendBadge = criar('span', 'Por submeter', pendTopo);
+      pendBadge.className = 'pendente-badge';
+      z.pendentes.forEach((p, idx) => {
+        const item = criar('div', '', boxPend);
+        item.className = 'pendente-item';
+
+        const linhaDatas = criar('div', '', item);
+        linhaDatas.className = 'datas-inline';
+
+        const inpIni = document.createElement('input');
+        inpIni.type = 'date';
+        inpIni.value = p.inicio;
+
+        const sep = document.createElement('span');
+        sep.textContent = 'a';
+
+        const inpFim = document.createElement('input');
+        inpFim.type = 'date';
+        inpFim.value = p.fim;
+
+        inpIni.onchange = () => {
+          p.inicio = inpIni.value;
+          if (!p.fim || p.fim < p.inicio) {
+            const fimAno = p.inicio.slice(0, 4) + '-12-31';
+            p.fim = somar(p.inicio, 29) < fimAno ? somar(p.inicio, 29) : fimAno;
+            inpFim.value = p.fim;
+          }
+          const erro = validarDatas(p.inicio, p.fim);
+          if (erro) avisar(erro);
+          gravar();
+          desenhar();
+        };
+        inpFim.onchange = () => {
+          p.fim = inpFim.value;
+          const erro = validarDatas(p.inicio, p.fim);
+          if (erro) avisar(erro);
+          gravar();
+          desenhar();
+        };
+
+        linhaDatas.append(inpIni, sep, inpFim);
+
+        blocoAbrirEAAN(item, droneSel => {
+          const erro = validarDatas(p.inicio, p.fim);
+          if (erro) return avisar(erro);
+          abrirEAAN(z, p, droneSel);
+        });
+        botao('Já submeti', item, () => submeterPendente(z, idx));
+        botao('Copiar data', item, () => copiar(p.inicio.replaceAll('-', '/') + ' até ' + p.fim.replaceAll('-', '/')));
+        botao('Remover', item, () => {
+          if (!confirm('Remover este pedido preparado?')) return;
+          z.pendentes.splice(idx, 1);
+          gravar();
+          desenhar();
+        });
+      });
+    }
+
+    if (z.pedidos?.length) {
+      const hist = criar('details', '', caixa);
+      criar('summary', 'Histórico (' + z.pedidos.length + ')', hist);
+      z.pedidos.forEach((p, i) => {
+        const corHist = corDoEstado(p.estado);
+        const linha = criar('div', '', hist);
+        linha.className = 'hist-item';
+        linha.style.borderLeftColor = corHist;
+
+        const textoHist = criar('span', data(p.inicio) + ' a ' + data(p.fim) + (p.drone ? ' · ' + p.drone : '') + ' · ' + (p.numero || 'sem número') + ' ', linha);
+        const badgeHist = criar('span', p.estado || 'Sem estado', textoHist);
+        badgeHist.className = 'hist-badge';
+        badgeHist.style.backgroundColor = corHist;
+
+        const acoesHist = criar('span', '', linha);
+        const outroDroneHist = (p.drone || z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
+        if (p.inicio && p.fim) {
+          botao('Mesmas datas (' + outroDroneHist + ')', acoesHist, () => {
+            registarEnvioMesmasDatas(z, p.inicio, p.fim, outroDroneHist);
+          });
+        }
+        if (p.estado === 'Submetida') {
+          for (const estado of ['Deferida', 'Indeferida']) botao(estado, acoesHist, () => { p.estado = estado; gravar(); desenhar(); });
+        }
+        botao('Editar', acoesHist, () => {
+          if (linha.querySelector('.hist-edit-box')) return;
+          const editBox = document.createElement('div');
+          editBox.className = 'hist-edit-box';
+
+          const grid = document.createElement('div');
+          grid.className = 'hist-edit-grid';
+
+          const eIni = document.createElement('input');
+          eIni.type = 'date';
+          eIni.value = p.inicio || '';
+
+          const sepE = document.createElement('span');
+          sepE.textContent = 'a';
+
+          const eFim = document.createElement('input');
+          eFim.type = 'date';
+          eFim.value = p.fim || '';
+
+          const eNum = document.createElement('input');
+          eNum.type = 'text';
+          eNum.placeholder = 'N.º pedido';
+          eNum.value = p.numero || '';
+
+          const eEst = document.createElement('select');
+          ['Por submeter', 'Submetida', 'Deferida', 'Indeferida'].forEach(st => {
+            const opt = document.createElement('option');
+            opt.value = st;
+            opt.textContent = st;
+            if (p.estado === st) opt.selected = true;
+            eEst.append(opt);
+          });
+
+          grid.append(eIni, sepE, eFim, eNum, eEst);
+          editBox.append(grid);
+
+          const btnGuardar = document.createElement('button');
+          btnGuardar.type = 'button';
+          btnGuardar.textContent = 'Guardar';
+          btnGuardar.onclick = () => {
+            const erro = validarDatas(eIni.value, eFim.value);
+            if (erro) return avisar(erro);
+            p.inicio = eIni.value;
+            p.fim = eFim.value;
+            p.numero = eNum.value.trim();
+            p.estado = eEst.value;
+            gravar();
+            desenhar();
+            avisar('Histórico atualizado');
+          };
+
+          const btnCancelar = document.createElement('button');
+          btnCancelar.type = 'button';
+          btnCancelar.className = 'claro';
+          btnCancelar.textContent = 'Cancelar';
+          btnCancelar.onclick = () => editBox.remove();
+
+          editBox.append(btnGuardar, btnCancelar);
+          linha.append(editBox);
+        });
+        botao('Remover', acoesHist, () => {
+          if (!confirm('Remover este pedido do histórico?')) return;
+          z.pedidos.splice(i, 1); gravar(); desenhar();
+        });
+      });
+    }
+
+    const det = criar('details', '', caixa);
+    criar('summary', 'Copiar para a e-AAN', det);
+    const campos = {
+      'Distrito': z.distrito, 'Concelho': z.concelho,
+      'Data': z.inicio.replaceAll('-', '/') + ' até ' + z.fim.replaceAll('-', '/'),
+      'Período horário': z.periodo, 'Tipo de recolha': z.recolha,
+      'Finalidade': z.finalidade, 'Entidade': z.entidade, 'Imagens': z.imagens,
+      'Coordenadas': c.map(n => Number(n).toFixed(6)).join(', '),
+      'Raio': String(z.raio || ''),
+      'Pontos': pts.map(p => p.map(n => Number(n).toFixed(7)).join(', ')).join('\\n')
+    };
+    for (const [nome, valor] of Object.entries(campos)) {
+      if (valor) botao(nome, det, () => copiar(valor));
+    }
+  }
+}
+
+function abrir(z) {
+  const tipo = tipoDaZona(z);
+  const droneSel = form.elements.drone;
+  if (droneSel && z.drone && ![...droneSel.options].some(o => o.value === z.drone)) {
+    const opt = document.createElement('option');
+    opt.value = z.drone;
+    opt.textContent = z.drone;
+    droneSel.append(opt);
+  }
+  for (const campo of form.elements) {
+    if (!campo.name) continue;
+    if (campo.name === 'tipoArea') campo.value = tipo;
+    else campo.value = z[campo.name] || campo.defaultValue || '';
+    if (campo.tagName === 'SELECT' && campo.selectedIndex < 0) campo.selectedIndex = 0;
+  }
+  editar = z.id;
+  centro = Array.isArray(z.centro) && z.centro.length === 2 ? z.centro.map(Number) : [...CENTRO_INICIAL];
+  pontos = Array.isArray(z.pontos) ? z.pontos.map(p => [Number(p[0]), Number(p[1])]) : [];
+  if (centro) form.coords.value = texto(centro);
+  atualizarCamposTipo();
+  const alvo = tipo === 'Circular' ? centro : (pontos[0] || centro);
+  if (alvo) mapa.setView(alvo, 15);
+  form.scrollIntoView({ behavior: 'smooth' });
+}
+function novo() {
+  form.reset();
+  editar = null;
+  centro = [...CENTRO_INICIAL];
+  pontos = [];
+  atualizarCamposTipo();
+}
+document.getElementById('limpar').onclick = novo;
+
+form.onsubmit = e => {
+  e.preventDefault();
+  const tipoArea = tipoSelect.value;
+  if (tipoArea !== 'Circular') lerPontosTexto();
+  const ptsCopia = pontos.map(p => [Number(p[0]), Number(p[1])]);
+  const centroFinal = tipoArea === 'Circular'
+    ? centro
+    : (ptsCopia.length
+        ? [
+            ptsCopia.reduce((s, p) => s + p[0], 0) / ptsCopia.length,
+            ptsCopia.reduce((s, p) => s + p[1], 0) / ptsCopia.length
+          ]
+        : centro);
+
+  const erroGeom = validarGeometria(tipoArea, centroFinal, ptsCopia);
+  if (erroGeom) return avisar(erroGeom);
+
+  const z = Object.fromEntries(new FormData(form));
+  const erro = validarDatas(z.inicio, z.fim);
+  if (erro) return avisar(erro);
+
+  z.tipoArea = tipoArea;
+  z.raio = Number(z.raio) || 500;
+  z.centro = centroFinal;
+  z.pontos = tipoArea === 'Circular' ? [] : ptsCopia;
+  delete z.coords;
+  delete z.pontosTexto;
+  z.id = editar ?? Date.now();
+  const antiga = zonas.find(x => x.id === z.id);
+  z.pedidos = antiga?.pedidos || [];
+  z.pendentes = antiga?.pendentes || [];
+  if (antiga?.submetidoEm) z.submetidoEm = antiga.submetidoEm;
+  if (antiga?.estado === 'Por submeter' && z.estado === 'Submetida') z.submetidoEm = hojeISO();
+  if (z.estado === 'Por submeter') delete z.submetidoEm;
+  zonas = zonas.filter(x => x.id !== z.id).concat(z);
+  gravar(); desenhar(); novo();
+  avisar('Zona guardada');
+};
+
+document.getElementById('exportar').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(zonas)], { type: 'application/json' }));
+  a.download = 'meus-voos.json';
+  a.click();
+};
+document.getElementById('importar').onchange = async e => {
+  try {
+    const novas = JSON.parse(await e.target.files[0].text());
+    const valida = z => z.nome && z.inicio && z.fim && (Array.isArray(z.centro) || Array.isArray(z.pontos));
+    if (!Array.isArray(novas) || !novas.every(valida)) throw new Error();
+    if (!confirm('Substituir as zonas atuais pela cópia?')) return;
+    zonas = novas;
+    gravar(); desenhar(); novo();
+  } catch { avisar('Ficheiro inválido'); }
+  e.target.value = '';
+};
+
+const CHAVE_LOGO = 'meus-voos-logo';
+const logoImg = document.getElementById('logo-img');
+const logoSvg = document.getElementById('logo-svg');
+const btnLogo = document.getElementById('btn-logo');
+const inputLogo = document.getElementById('input-logo');
+
+function aplicarLogo(dataUrl) {
+  if (dataUrl) {
+    logoImg.src = dataUrl;
+    logoImg.style.display = 'block';
+    logoSvg.style.display = 'none';
+  } else {
+    logoImg.removeAttribute('src');
+    logoImg.style.display = 'none';
+    logoSvg.style.display = 'block';
+  }
+}
+
+try {
+  const logoGuardado = localStorage.getItem(CHAVE_LOGO);
+  if (logoGuardado) aplicarLogo(logoGuardado);
+} catch {}
+
+btnLogo.onclick = () => inputLogo.click();
+inputLogo.onchange = e => {
+  const ficheiro = e.target.files?.[0];
+  if (!ficheiro) return;
+  const leitor = new FileReader();
+  leitor.onload = () => {
+    const resultado = String(leitor.result || '');
+    aplicarLogo(resultado);
+    try { localStorage.setItem(CHAVE_LOGO, resultado); }
+    catch { avisar('Logo aplicado (não coube no armazenamento local)'); }
+    avisar('Logo atualizado');
+  };
+  leitor.readAsDataURL(ficheiro);
+  e.target.value = '';
+};
+
+atualizarCamposTipo();
+desenhar();
+</script>
+</body>
+</html>
