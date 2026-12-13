@@ -596,6 +596,22 @@ function republicar(z) {
 
 const DRONES_DISPONIVEIS = ['MINI 4 PRO', 'NEO 2'];
 
+function registarEnvioMesmasDatas(z, inicio, fim, droneEscolhido) {
+  if (submetidosHoje() >= 3) return avisar('Já fizeste 3 pedidos hoje. Tenta amanhã.');
+  const erro = validarDatas(inicio, fim);
+  if (erro) return avisar(erro);
+  abrirEAAN(z, { inicio, fim }, droneEscolhido);
+  if (confirm('Registar este envio para ' + droneEscolhido + ' (' + data(inicio) + ' a ' + data(fim) + ') como submetido hoje?')) {
+    z.pedidos = [
+      { numero: '', inicio, fim, estado: 'Submetida', submetidoEm: hojeISO(), drone: droneEscolhido },
+      ...(z.pedidos || [])
+    ];
+    gravar();
+    desenhar();
+    avisar('Envio registado no histórico (' + droneEscolhido + ')');
+  }
+}
+
 function abrirEAAN(z, overrideDatas, overrideDrone) {
   const tipoArea = tipoDaZona(z);
   const pts = Array.isArray(z.pontos) ? z.pontos : [];
@@ -736,7 +752,7 @@ function desenhar() {
       });
     } else {
       const outroDrone = (z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
-      botao('Mesmas datas (' + outroDrone + ')', caixa, () => abrirEAAN(z, null, outroDrone));
+      botao('Mesmas datas (' + outroDrone + ')', caixa, () => registarEnvioMesmasDatas(z, z.inicio, z.fim, outroDrone));
       if (z.estado === 'Submetida') {
         botao('Mover p/ histórico', caixa, () => {
           if (!confirm('Mover ' + data(z.inicio) + ' a ' + data(z.fim) + ' para o histórico?')) return;
@@ -840,7 +856,7 @@ function desenhar() {
         linha.className = 'hist-item';
         linha.style.borderLeftColor = corHist;
 
-        const textoHist = criar('span', data(p.inicio) + ' a ' + data(p.fim) + ' · ' + (p.numero || 'sem número') + ' ', linha);
+        const textoHist = criar('span', data(p.inicio) + ' a ' + data(p.fim) + (p.drone ? ' · ' + p.drone : '') + ' · ' + (p.numero || 'sem número') + ' ', linha);
         const badgeHist = criar('span', p.estado || 'Sem estado', textoHist);
         badgeHist.className = 'hist-badge';
         badgeHist.style.backgroundColor = corHist;
@@ -849,9 +865,7 @@ function desenhar() {
         const outroDroneHist = (p.drone || z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
         if (p.inicio && p.fim) {
           botao('Mesmas datas (' + outroDroneHist + ')', acoesHist, () => {
-            const erro = validarDatas(p.inicio, p.fim);
-            if (erro) return avisar(erro);
-            abrirEAAN(z, { inicio: p.inicio, fim: p.fim }, outroDroneHist);
+            registarEnvioMesmasDatas(z, p.inicio, p.fim, outroDroneHist);
           });
         }
         if (p.estado === 'Submetida') {
