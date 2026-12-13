@@ -9,6 +9,11 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px system-ui, sans-serif; background: #f4f5f7; color: #1d2733; }
   header { background: #16364f; color: #fff; padding: 12px 16px; font-size: 20px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .marca-header { display: flex; align-items: center; gap: 10px; }
+  #logo-img { height: 32px; width: 32px; object-fit: contain; border-radius: 6px; background: #ffffff; padding: 2px; display: none; }
+  #logo-svg { width: 32px; height: 32px; flex: 0 0 auto; }
+  #btn-logo { margin: 0; padding: 4px 8px; font-size: 12px; font-weight: 500; background: #264f70; color: #fff; }
+  #btn-logo:hover { background: #33668f; }
   .camadas-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; font-weight: 400; }
   .camadas-bar button { margin: 0; padding: 6px 10px; font-size: 13px; background: #264f70; color: #fff; }
   .camadas-bar button.ativa { background: #ffffff; color: #16364f; font-weight: 600; }
@@ -90,12 +95,65 @@
     color: #fff;
     margin-left: 4px;
   }
+  .hist-edit-box {
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+  }
+  .hist-edit-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .hist-edit-grid input[type="date"],
+  .hist-edit-grid input[type="text"],
+  .hist-edit-grid select {
+    width: auto;
+    min-width: 120px;
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+  .drone-aan-bar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    margin-right: 6px;
+    padding: 4px 8px;
+    background: #f1f5f9;
+    border-radius: 6px;
+  }
+  .drone-aan-bar select {
+    width: auto;
+    padding: 5px 8px;
+    font-size: 13px;
+    background: #fff;
+  }
+  .drone-aan-bar button {
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
   #aviso { position: fixed; bottom: 16px; left: 16px; right: 16px; text-align: center; background: #1f7a45; color: #fff; padding: 10px; border-radius: 8px; display: none; z-index: 4000; }
 </style>
 </head>
 <body>
 <header>
-  <span>Os meus voos</span>
+  <div class="marca-header">
+    <img id="logo-img" alt="Logo Os meus voos">
+    <svg id="logo-svg" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="#264f70"/>
+      <path d="M16 6l8 16-8-4-8 4 8-16z" fill="#ffffff"/>
+    </svg>
+    <span>Os meus voos</span>
+    <button type="button" id="btn-logo" title="Escolher imagem de logo">Logo</button>
+    <input type="file" id="input-logo" accept="image/*" style="display:none;">
+  </div>
   <div class="camadas-bar" id="barra-camadas">
     <span>Mapa:</span>
     <button type="button" class="ativa" data-camada="googleHibrido">Google Satélite + ruas</button>
@@ -135,7 +193,12 @@
       <label>Altura (metros) <input name="altura" type="number" min="1" max="120" value="50" required></label>
       <label>Data de início <input name="inicio" type="date" required></label>
       <label>Data de fim <input name="fim" type="date" required></label>
-      <label>Drone (parte do nome na e-AAN) <input name="drone" value="MINI 4 PRO"></label>
+      <label>Drone (parte do nome na e-AAN)
+        <select name="drone" id="droneSelect">
+          <option value="MINI 4 PRO" selected>MINI 4 PRO</option>
+          <option value="NEO 2">NEO 2</option>
+        </select>
+      </label>
       <label>Período horário <select name="periodo"><option>Do nascer ao pôr do sol</option><option>Intervalo horário</option></select></label>
       <label>Tipo de recolha <select name="recolha"><option>Fotografia/ Filmagem / photography / filming</option><option>Ortofotos / Orthophotos</option><option>Outros/Other</option><option>Sensores Não Óticos / Non-optical Sensors</option></select></label>
       <label>Finalidade <textarea name="finalidade">Filmagens desta área para memória futura</textarea></label>
@@ -531,7 +594,25 @@ function republicar(z) {
   abrirEAAN(z);
 }
 
-function abrirEAAN(z, overrideDatas) {
+const DRONES_DISPONIVEIS = ['MINI 4 PRO', 'NEO 2'];
+
+function registarEnvioMesmasDatas(z, inicio, fim, droneEscolhido) {
+  if (submetidosHoje() >= 3) return avisar('Já fizeste 3 pedidos hoje. Tenta amanhã.');
+  const erro = validarDatas(inicio, fim);
+  if (erro) return avisar(erro);
+  abrirEAAN(z, { inicio, fim }, droneEscolhido);
+  if (confirm('Registar este envio para ' + droneEscolhido + ' (' + data(inicio) + ' a ' + data(fim) + ') como submetido hoje?')) {
+    z.pedidos = [
+      { numero: '', inicio, fim, estado: 'Submetida', submetidoEm: hojeISO(), drone: droneEscolhido },
+      ...(z.pedidos || [])
+    ];
+    gravar();
+    desenhar();
+    avisar('Envio registado no histórico (' + droneEscolhido + ')');
+  }
+}
+
+function abrirEAAN(z, overrideDatas, overrideDrone) {
   const tipoArea = tipoDaZona(z);
   const pts = Array.isArray(z.pontos) ? z.pontos : [];
   const erroGeom = validarGeometria(tipoArea, z.centro, pts);
@@ -539,10 +620,11 @@ function abrirEAAN(z, overrideDatas) {
 
   const inicio = overrideDatas?.inicio || z.inicio;
   const fim = overrideDatas?.fim || z.fim;
+  const droneEscolhido = overrideDrone || z.drone || 'MINI 4 PRO';
   const dados = {
     distrito: z.distrito, concelho: z.concelho, inicio, fim,
     tipoArea,
-    drone: z.drone || 'MINI 4 PRO', periodo: z.periodo, recolha: z.recolha,
+    drone: droneEscolhido, periodo: z.periodo, recolha: z.recolha,
     finalidade: z.finalidade, entidade: z.entidade, imagens: z.imagens,
     centro: centroDaZona(z), pontos: pts, raio: z.raio, altura: z.altura || 50
   };
@@ -641,13 +723,57 @@ function desenhar() {
     criar('small', textoSit + (tipo === 'Circular' ? ' · ' + z.raio + ' m' : ' · ' + pts.length + ' pts'), caixa);
     criar('small', data(z.inicio) + ' a ' + data(z.fim) + (z.numero ? ' · N.º ' + z.numero : ''), caixa);
 
+    function blocoAbrirEAAN(pai, onAbrir) {
+      const wrap = criar('div', '', pai);
+      wrap.className = 'drone-aan-bar';
+      const sel = document.createElement('select');
+      const opcoes = [...new Set([z.drone || 'MINI 4 PRO', ...DRONES_DISPONIVEIS])];
+      opcoes.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = d;
+        sel.append(opt);
+      });
+      sel.value = z.drone || 'MINI 4 PRO';
+      const btnAbrir = document.createElement('button');
+      btnAbrir.type = 'button';
+      btnAbrir.textContent = 'Abrir na e-AAN';
+      btnAbrir.onclick = () => onAbrir(sel.value);
+      wrap.append(sel, btnAbrir);
+      return wrap;
+    }
+
     botao('+ Preparar pedido', caixa, () => adicionarPendente(z));
     botao('Republicar', caixa, () => republicar(z));
     if (z.estado === 'Por submeter') {
-      botao('Abrir na e-AAN', caixa, () => abrirEAAN(z));
+      blocoAbrirEAAN(caixa, droneSel => abrirEAAN(z, null, droneSel));
       botao('Já submeti', caixa, () => {
         z.estado = 'Submetida'; z.submetidoEm = hojeISO(); gravar(); desenhar();
       });
+    } else {
+      const outroDrone = (z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
+      botao('Mesmas datas (' + outroDrone + ')', caixa, () => registarEnvioMesmasDatas(z, z.inicio, z.fim, outroDrone));
+      if (z.estado === 'Submetida') {
+        botao('Mover p/ histórico', caixa, () => {
+          if (!confirm('Mover ' + data(z.inicio) + ' a ' + data(z.fim) + ' para o histórico?')) return;
+          z.pedidos = [{ numero: z.numero, inicio: z.inicio, fim: z.fim, estado: z.estado, submetidoEm: z.submetidoEm, drone: z.drone }, ...(z.pedidos || [])];
+          if (Array.isArray(z.pendentes) && z.pendentes.length) {
+            const seguinte = z.pendentes.shift();
+            z.inicio = seguinte.inicio;
+            z.fim = seguinte.fim;
+          } else {
+            const prox = proximasDatas(z);
+            z.inicio = prox.inicio;
+            z.fim = prox.fim;
+          }
+          z.numero = '';
+          z.estado = 'Por submeter';
+          delete z.submetidoEm;
+          gravar();
+          desenhar();
+          avisar('Movido para o histórico');
+        });
+      }
     }
     botao('Editar', caixa, () => abrir(z));
     botao('Apagar', caixa, () => {
@@ -705,10 +831,10 @@ function desenhar() {
 
         linhaDatas.append(inpIni, sep, inpFim);
 
-        botao('Abrir na e-AAN', item, () => {
+        blocoAbrirEAAN(item, droneSel => {
           const erro = validarDatas(p.inicio, p.fim);
           if (erro) return avisar(erro);
-          abrirEAAN(z, p);
+          abrirEAAN(z, p, droneSel);
         });
         botao('Já submeti', item, () => submeterPendente(z, idx));
         botao('Copiar data', item, () => copiar(p.inicio.replaceAll('-', '/') + ' até ' + p.fim.replaceAll('-', '/')));
@@ -730,15 +856,81 @@ function desenhar() {
         linha.className = 'hist-item';
         linha.style.borderLeftColor = corHist;
 
-        const textoHist = criar('span', data(p.inicio) + ' a ' + data(p.fim) + ' · ' + (p.numero || 'sem número') + ' ', linha);
+        const textoHist = criar('span', data(p.inicio) + ' a ' + data(p.fim) + (p.drone ? ' · ' + p.drone : '') + ' · ' + (p.numero || 'sem número') + ' ', linha);
         const badgeHist = criar('span', p.estado || 'Sem estado', textoHist);
         badgeHist.className = 'hist-badge';
         badgeHist.style.backgroundColor = corHist;
 
         const acoesHist = criar('span', '', linha);
+        const outroDroneHist = (p.drone || z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
+        if (p.inicio && p.fim) {
+          botao('Mesmas datas (' + outroDroneHist + ')', acoesHist, () => {
+            registarEnvioMesmasDatas(z, p.inicio, p.fim, outroDroneHist);
+          });
+        }
         if (p.estado === 'Submetida') {
           for (const estado of ['Deferida', 'Indeferida']) botao(estado, acoesHist, () => { p.estado = estado; gravar(); desenhar(); });
         }
+        botao('Editar', acoesHist, () => {
+          if (linha.querySelector('.hist-edit-box')) return;
+          const editBox = document.createElement('div');
+          editBox.className = 'hist-edit-box';
+
+          const grid = document.createElement('div');
+          grid.className = 'hist-edit-grid';
+
+          const eIni = document.createElement('input');
+          eIni.type = 'date';
+          eIni.value = p.inicio || '';
+
+          const sepE = document.createElement('span');
+          sepE.textContent = 'a';
+
+          const eFim = document.createElement('input');
+          eFim.type = 'date';
+          eFim.value = p.fim || '';
+
+          const eNum = document.createElement('input');
+          eNum.type = 'text';
+          eNum.placeholder = 'N.º pedido';
+          eNum.value = p.numero || '';
+
+          const eEst = document.createElement('select');
+          ['Por submeter', 'Submetida', 'Deferida', 'Indeferida'].forEach(st => {
+            const opt = document.createElement('option');
+            opt.value = st;
+            opt.textContent = st;
+            if (p.estado === st) opt.selected = true;
+            eEst.append(opt);
+          });
+
+          grid.append(eIni, sepE, eFim, eNum, eEst);
+          editBox.append(grid);
+
+          const btnGuardar = document.createElement('button');
+          btnGuardar.type = 'button';
+          btnGuardar.textContent = 'Guardar';
+          btnGuardar.onclick = () => {
+            const erro = validarDatas(eIni.value, eFim.value);
+            if (erro) return avisar(erro);
+            p.inicio = eIni.value;
+            p.fim = eFim.value;
+            p.numero = eNum.value.trim();
+            p.estado = eEst.value;
+            gravar();
+            desenhar();
+            avisar('Histórico atualizado');
+          };
+
+          const btnCancelar = document.createElement('button');
+          btnCancelar.type = 'button';
+          btnCancelar.className = 'claro';
+          btnCancelar.textContent = 'Cancelar';
+          btnCancelar.onclick = () => editBox.remove();
+
+          editBox.append(btnGuardar, btnCancelar);
+          linha.append(editBox);
+        });
         botao('Remover', acoesHist, () => {
           if (!confirm('Remover este pedido do histórico?')) return;
           z.pedidos.splice(i, 1); gravar(); desenhar();
@@ -765,6 +957,13 @@ function desenhar() {
 
 function abrir(z) {
   const tipo = tipoDaZona(z);
+  const droneSel = form.elements.drone;
+  if (droneSel && z.drone && ![...droneSel.options].some(o => o.value === z.drone)) {
+    const opt = document.createElement('option');
+    opt.value = z.drone;
+    opt.textContent = z.drone;
+    droneSel.append(opt);
+  }
   for (const campo of form.elements) {
     if (!campo.name) continue;
     if (campo.name === 'tipoArea') campo.value = tipo;
@@ -843,6 +1042,45 @@ document.getElementById('importar').onchange = async e => {
     zonas = novas;
     gravar(); desenhar(); novo();
   } catch { avisar('Ficheiro inválido'); }
+  e.target.value = '';
+};
+
+const CHAVE_LOGO = 'meus-voos-logo';
+const logoImg = document.getElementById('logo-img');
+const logoSvg = document.getElementById('logo-svg');
+const btnLogo = document.getElementById('btn-logo');
+const inputLogo = document.getElementById('input-logo');
+
+function aplicarLogo(dataUrl) {
+  if (dataUrl) {
+    logoImg.src = dataUrl;
+    logoImg.style.display = 'block';
+    logoSvg.style.display = 'none';
+  } else {
+    logoImg.removeAttribute('src');
+    logoImg.style.display = 'none';
+    logoSvg.style.display = 'block';
+  }
+}
+
+try {
+  const logoGuardado = localStorage.getItem(CHAVE_LOGO);
+  if (logoGuardado) aplicarLogo(logoGuardado);
+} catch {}
+
+btnLogo.onclick = () => inputLogo.click();
+inputLogo.onchange = e => {
+  const ficheiro = e.target.files?.[0];
+  if (!ficheiro) return;
+  const leitor = new FileReader();
+  leitor.onload = () => {
+    const resultado = String(leitor.result || '');
+    aplicarLogo(resultado);
+    try { localStorage.setItem(CHAVE_LOGO, resultado); }
+    catch { avisar('Logo aplicado (não coube no armazenamento local)'); }
+    avisar('Logo atualizado');
+  };
+  leitor.readAsDataURL(ficheiro);
   e.target.value = '';
 };
 
