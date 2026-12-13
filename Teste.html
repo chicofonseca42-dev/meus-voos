@@ -820,6 +820,14 @@ function desenhar() {
         badgeHist.style.backgroundColor = corHist;
 
         const acoesHist = criar('span', '', linha);
+        const outroDroneHist = (p.drone || z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
+        if (p.inicio && p.fim) {
+          botao('Mesmas datas (' + outroDroneHist + ')', acoesHist, () => {
+            const erro = validarDatas(p.inicio, p.fim);
+            if (erro) return avisar(erro);
+            abrirEAAN(z, { inicio: p.inicio, fim: p.fim }, outroDroneHist);
+          });
+        }
         if (p.estado === 'Submetida') {
           for (const estado of ['Deferida', 'Indeferida']) botao(estado, acoesHist, () => { p.estado = estado; gravar(); desenhar(); });
         }
