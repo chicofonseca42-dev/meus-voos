@@ -618,7 +618,7 @@ function abrirEAAN(z, overrideDatas, overrideDrone) {
     finalidade: z.finalidade, entidade: z.entidade, imagens: z.imagens,
     centro: centroDaZona(z), pontos: pts, raio: z.raio, altura: z.altura || 50
   };
-  window.open('https://imagensaereas.aan.pt/operators-areas-add#meusvoos=' + encodeURIComponent(JSON.stringify(dados)), '_blank');
+  window.open('https://imagensaereas.aan.pt/operators-areas-add#meusvoos=' + encodeURIComponent(JSON.stringify(dados)), '_blank', 'noopener,noreferrer');
 }
 
 function alertas() {
