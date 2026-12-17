@@ -139,6 +139,11 @@
     padding: 6px 10px;
     font-size: 13px;
   }
+  .vertice { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid #15803d; color: #111; font: 700 12px/20px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 5px rgba(0,0,0,.55); cursor: grab; }
+  .meio { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: copy; }
+  .meio i { display: block; width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,.8); border: 2px solid #334155; }
+  details.mais { margin-top: 10px; }
+  details.mais summary { cursor: pointer; font-size: 14px; }
   #aviso { position: fixed; bottom: 16px; left: 16px; right: 16px; text-align: center; background: #1f7a45; color: #fff; padding: 10px; border-radius: 8px; display: none; z-index: 4000; }
 </style>
 </head>
@@ -180,7 +185,7 @@
         </select>
       </label>
       <div id="bloco-circular">
-        <label>Raio (metros) <input name="raio" type="number" min="10" value="500"></label>
+        <label>Raio (metros) <input name="raio" type="number" min="10" value="2500"></label>
         <label>Coordenadas do centro <input name="coords" placeholder="41.7400000, -7.4700000"></label>
       </div>
       <div id="bloco-pontos" style="display:none;">
@@ -193,23 +198,28 @@
       <label>Altura (metros) <input name="altura" type="number" min="1" max="120" value="50" required></label>
       <label>Data de início <input name="inicio" type="date" required></label>
       <label>Data de fim <input name="fim" type="date" required></label>
-      <label>Drone (parte do nome na e-AAN)
-        <select name="drone" id="droneSelect">
-          <option value="MINI 4 PRO" selected>MINI 4 PRO</option>
-          <option value="NEO 2">NEO 2</option>
-        </select>
-      </label>
-      <label>Período horário <select name="periodo"><option>Do nascer ao pôr do sol</option><option>Intervalo horário</option></select></label>
-      <label>Tipo de recolha <select name="recolha"><option>Fotografia/ Filmagem / photography / filming</option><option>Ortofotos / Orthophotos</option><option>Outros/Other</option><option>Sensores Não Óticos / Non-optical Sensors</option></select></label>
-      <label>Finalidade <textarea name="finalidade">Filmagens desta área para memória futura</textarea></label>
-      <label>Entidade destinatária <textarea name="entidade">O Próprio</textarea></label>
-      <label>Divulgação das imagens <textarea name="imagens"></textarea></label>
-      <label>Estado
-        <select name="estado">
-          <option>Por submeter</option><option>Submetida</option><option>Deferida</option><option>Indeferida</option>
-        </select>
-      </label>
-      <label>Número do pedido <input name="numero"></label>
+      <details class="mais" id="mais-opcoes">
+        <summary>Mais opções (período, recolha, finalidade, entidade, divulgação)</summary>
+        <label>Período horário <select name="periodo"><option>Do nascer ao pôr do sol</option><option>Intervalo horário</option></select></label>
+        <label>Tipo de recolha <select name="recolha"><option>Fotografia/ Filmagem / photography / filming</option><option>Ortofotos / Orthophotos</option><option>Outros/Other</option><option>Sensores Não Óticos / Non-optical Sensors</option></select></label>
+        <label>Finalidade <textarea name="finalidade">Filmagens desta área para memória futura</textarea></label>
+        <label>Entidade destinatária <textarea name="entidade">O Próprio</textarea></label>
+        <label>Divulgação das imagens <textarea name="imagens"></textarea></label>
+      </details>
+      <div id="so-editar" style="display:none;">
+        <label>Estado
+          <select name="estado">
+            <option>Por submeter</option><option>Submetida</option><option>Deferida</option><option>Indeferida</option>
+          </select>
+        </label>
+        <label>Número do pedido <input name="numero"></label>
+        <label>Drone (a e-AAN recebe sempre os dois)
+          <select name="drone" id="droneSelect">
+            <option value="MINI 4 PRO" selected>MINI 4 PRO</option>
+            <option value="NEO 2">NEO 2</option>
+          </select>
+        </label>
+      </div>
       <button type="submit">Guardar zona</button>
       <button type="button" class="claro" id="limpar">Nova zona</button>
     </form>
@@ -413,9 +423,9 @@ function atualizarCamposTipo() {
     form.coords.value = texto(centro);
     instrucaoMapa.textContent = 'Arrasta o pino vermelho para escolher o centro da zona.';
   } else if (tipo === 'Poligonal') {
-    instrucaoMapa.textContent = 'Clica no mapa para adicionar os vértices do polígono (cor: verde, mín. 3 pontos).';
+    instrucaoMapa.textContent = 'Clica no mapa para adicionar pontos (mín. 3). Arrasta os círculos para mudar a forma. Clica em qualquer sítio da linha (ou arrasta o ponto pequeno a meio) para acrescentar um ponto. Duplo clique num ponto apaga-o.';
   } else {
-    instrucaoMapa.textContent = 'Clica no mapa para adicionar os pontos da rota (cor: laranja, mín. 2 pontos).';
+    instrucaoMapa.textContent = 'Clica no mapa para adicionar pontos (mín. 2). Arrasta os círculos para mudar a rota. Clica em qualquer sítio da linha (ou arrasta o ponto pequeno a meio) para acrescentar um ponto. Duplo clique num ponto apaga-o.';
   }
   marcar();
 }
@@ -433,8 +443,29 @@ function lerPontosTexto() {
   marcar();
 }
 
+let formaLayer = null;
+const textoPontos = () => pontos.map(texto).join('\n');
+const iconeMeio = L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12], html: '<div class="meio"><i></i></div>' });
+const iconeVertice = (n, cor) => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: '<div class="vertice" style="border-color:' + cor + '">' + n + '</div>' });
+
+function desenharForma(tipo, cor) {
+  if (formaLayer) { escolha.removeLayer(formaLayer); formaLayer = null; }
+  if (pontos.length < 2) return;
+  formaLayer = (tipo === 'Poligonal' && pontos.length >= 3)
+    ? L.polygon(pontos, { color: cor, fillColor: cor, fillOpacity: 0.22, interactive: false })
+    : L.polyline(pontos, { color: cor, weight: 3, interactive: false });
+  formaLayer.addTo(escolha);
+}
+
+function moverPonto(idx, latlng) {
+  pontos[idx] = [latlng.lat, latlng.lng];
+  if (formaLayer) formaLayer.setLatLngs(pontos);
+  pontosTextarea.value = textoPontos();
+}
+
 function marcar() {
   escolha.clearLayers();
+  formaLayer = null;
   const tipo = tipoSelect.value;
   const cor = corDoTipo(tipo);
   if (tipo === 'Circular') {
@@ -447,19 +478,44 @@ function marcar() {
     if (mapa.hasLayer(marcadorCentro)) {
       mapa.removeLayer(marcadorCentro);
     }
-    pontos.forEach((p, idx) => {
-      L.circleMarker(p, { radius: 6, color: cor, fillColor: cor, fillOpacity: 1 })
-        .bindTooltip(String(idx + 1), { permanent: true, direction: 'top' })
+    desenharForma(tipo, cor);
+
+    // clicar em qualquer ponto de uma linha cria um ponto novo nesse sítio
+    const n = pontos.length;
+    const lados = n < 2 ? 0 : (tipo === 'Poligonal' && n >= 3 ? n : n - 1);
+    for (let i = 0; i < lados; i++) {
+      const a = pontos[i], b = pontos[(i + 1) % n];
+      L.polyline([a, b], { weight: 16, opacity: 0.01, bubblingMouseEvents: false })
+        .on('click', ev => {
+          const c = L.LineUtil.closestPointOnSegment(mapa.latLngToLayerPoint(ev.latlng), mapa.latLngToLayerPoint(a), mapa.latLngToLayerPoint(b));
+          const ll = mapa.layerPointToLatLng(c);
+          pontos.splice(i + 1, 0, [ll.lat, ll.lng]);
+          marcar();
+        })
         .addTo(escolha);
-    });
-    if (pontos.length >= 2) {
-      if (tipo === 'Poligonal' && pontos.length >= 3) {
-        L.polygon(pontos, { color: cor, fillColor: cor, fillOpacity: 0.22 }).addTo(escolha);
-      } else {
-        L.polyline(pontos, { color: cor, weight: 3 }).addTo(escolha);
-      }
     }
-    pontosTextarea.value = pontos.map(texto).join('\n');
+    // pontos a meio de cada lado: arrastar cria um ponto novo
+    for (let i = 0; i < lados; i++) {
+      const a = pontos[i], b = pontos[(i + 1) % n];
+      const meio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const mm = L.marker(meio, { draggable: true, icon: iconeMeio, zIndexOffset: 500 }).addTo(escolha);
+      mm.on('dragstart', () => { pontos.splice(i + 1, 0, [meio[0], meio[1]]); });
+      mm.on('drag', () => moverPonto(i + 1, mm.getLatLng()));
+      mm.on('dragend', () => setTimeout(marcar, 0));
+      mm.on('click', () => {}); // evita que o clique chegue ao mapa e crie um ponto no fim
+    }
+
+    // vértices: arrastar muda a posição, duplo clique (ou botão direito) apaga
+    pontos.forEach((p, idx) => {
+      const m = L.marker(p, { draggable: true, icon: iconeVertice(idx + 1, cor), zIndexOffset: 1000 }).addTo(escolha);
+      m.on('drag', () => moverPonto(idx, m.getLatLng()));
+      m.on('dragend', () => setTimeout(marcar, 0));
+      m.on('click', () => {}); // evita que o clique chegue ao mapa e crie um ponto no fim
+      const apagar = () => { pontos.splice(idx, 1); marcar(); };
+      m.on('dblclick', apagar);
+      m.on('contextmenu', apagar);
+    });
+    pontosTextarea.value = textoPontos();
   }
 }
 
@@ -584,24 +640,6 @@ function republicar(z) {
   abrirEAAN(z);
 }
 
-const DRONES_DISPONIVEIS = ['MINI 4 PRO', 'NEO 2'];
-
-function registarEnvioMesmasDatas(z, inicio, fim, droneEscolhido) {
-  if (submetidosHoje() >= 3) return avisar('Já fizeste 3 pedidos hoje. Tenta amanhã.');
-  const erro = validarDatas(inicio, fim);
-  if (erro) return avisar(erro);
-  abrirEAAN(z, { inicio, fim }, droneEscolhido);
-  if (confirm('Registar este envio para ' + droneEscolhido + ' (' + data(inicio) + ' a ' + data(fim) + ') como submetido hoje?')) {
-    z.pedidos = [
-      { numero: '', inicio, fim, estado: 'Submetida', submetidoEm: hojeISO(), drone: droneEscolhido },
-      ...(z.pedidos || [])
-    ];
-    gravar();
-    desenhar();
-    avisar('Envio registado no histórico (' + droneEscolhido + ')');
-  }
-}
-
 function abrirEAAN(z, overrideDatas, overrideDrone) {
   const tipoArea = tipoDaZona(z);
   const pts = Array.isArray(z.pontos) ? z.pontos : [];
@@ -680,7 +718,9 @@ function desenhar() {
     const cor = corDaZona(z, tipo);
     const textoSit = situacao(z);
 
-    if (tipo === 'Circular') {
+    if (editar === z.id && tipo !== 'Circular') {
+      // esta forma está a ser editada no mapa (círculos que se arrastam)
+    } else if (tipo === 'Circular') {
       L.circle(c, { radius: Number(z.raio) || 500, color: cor, fillColor: cor, fillOpacity: 0.18 })
         .bindTooltip(document.createTextNode(z.nome)).addTo(camada);
     } else if (pts.length >= 2) {
@@ -714,35 +754,22 @@ function desenhar() {
     criar('small', data(z.inicio) + ' a ' + data(z.fim) + (z.numero ? ' · N.º ' + z.numero : ''), caixa);
 
     function blocoAbrirEAAN(pai, onAbrir) {
-      const wrap = criar('div', '', pai);
-      wrap.className = 'drone-aan-bar';
-      const sel = document.createElement('select');
-      const opcoes = [...new Set([z.drone || 'MINI 4 PRO', ...DRONES_DISPONIVEIS])];
-      opcoes.forEach(d => {
-        const opt = document.createElement('option');
-        opt.value = d;
-        opt.textContent = d;
-        sel.append(opt);
-      });
-      sel.value = z.drone || 'MINI 4 PRO';
       const btnAbrir = document.createElement('button');
       btnAbrir.type = 'button';
       btnAbrir.textContent = 'Abrir na e-AAN';
-      btnAbrir.onclick = () => onAbrir(sel.value);
-      wrap.append(sel, btnAbrir);
-      return wrap;
+      btnAbrir.onclick = () => onAbrir();
+      pai.append(btnAbrir);
+      return btnAbrir;
     }
 
     botao('+ Preparar pedido', caixa, () => adicionarPendente(z));
     botao('Republicar', caixa, () => republicar(z));
     if (z.estado === 'Por submeter') {
-      blocoAbrirEAAN(caixa, droneSel => abrirEAAN(z, null, droneSel));
+      blocoAbrirEAAN(caixa, () => abrirEAAN(z));
       botao('Já submeti', caixa, () => {
         z.estado = 'Submetida'; z.submetidoEm = hojeISO(); gravar(); desenhar();
       });
     } else {
-      const outroDrone = (z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
-      botao('Mesmas datas (' + outroDrone + ')', caixa, () => registarEnvioMesmasDatas(z, z.inicio, z.fim, outroDrone));
       if (z.estado === 'Submetida') {
         botao('Mover p/ histórico', caixa, () => {
           if (!confirm('Mover ' + data(z.inicio) + ' a ' + data(z.fim) + ' para o histórico?')) return;
@@ -821,10 +848,10 @@ function desenhar() {
 
         linhaDatas.append(inpIni, sep, inpFim);
 
-        blocoAbrirEAAN(item, droneSel => {
+        blocoAbrirEAAN(item, () => {
           const erro = validarDatas(p.inicio, p.fim);
           if (erro) return avisar(erro);
-          abrirEAAN(z, p, droneSel);
+          abrirEAAN(z, p);
         });
         botao('Já submeti', item, () => submeterPendente(z, idx));
         botao('Copiar data', item, () => copiar(p.inicio.replaceAll('-', '/') + ' até ' + p.fim.replaceAll('-', '/')));
@@ -852,12 +879,6 @@ function desenhar() {
         badgeHist.style.backgroundColor = corHist;
 
         const acoesHist = criar('span', '', linha);
-        const outroDroneHist = (p.drone || z.drone || 'MINI 4 PRO') === 'NEO 2' ? 'MINI 4 PRO' : 'NEO 2';
-        if (p.inicio && p.fim) {
-          botao('Mesmas datas (' + outroDroneHist + ')', acoesHist, () => {
-            registarEnvioMesmasDatas(z, p.inicio, p.fim, outroDroneHist);
-          });
-        }
         if (p.estado === 'Submetida') {
           for (const estado of ['Deferida', 'Indeferida']) botao(estado, acoesHist, () => { p.estado = estado; gravar(); desenhar(); });
         }
@@ -927,21 +948,6 @@ function desenhar() {
         });
       });
     }
-
-    const det = criar('details', '', caixa);
-    criar('summary', 'Copiar para a e-AAN', det);
-    const campos = {
-      'Distrito': z.distrito, 'Concelho': z.concelho,
-      'Data': z.inicio.replaceAll('-', '/') + ' até ' + z.fim.replaceAll('-', '/'),
-      'Período horário': z.periodo, 'Tipo de recolha': z.recolha,
-      'Finalidade': z.finalidade, 'Entidade': z.entidade, 'Imagens': z.imagens,
-      'Coordenadas': c.map(n => Number(n).toFixed(6)).join(', '),
-      'Raio': String(z.raio || ''),
-      'Pontos': pts.map(p => p.map(n => Number(n).toFixed(7)).join(', ')).join('\n')
-    };
-    for (const [nome, valor] of Object.entries(campos)) {
-      if (valor) botao(nome, det, () => copiar(valor));
-    }
   }
 }
 
@@ -961,20 +967,30 @@ function abrir(z) {
     if (campo.tagName === 'SELECT' && campo.selectedIndex < 0) campo.selectedIndex = 0;
   }
   editar = z.id;
+  mostrarCamposEditar();
   centro = Array.isArray(z.centro) && z.centro.length === 2 ? z.centro.map(Number) : [...CENTRO_INICIAL];
   pontos = Array.isArray(z.pontos) ? z.pontos.map(p => [Number(p[0]), Number(p[1])]) : [];
   if (centro) form.coords.value = texto(centro);
   atualizarCamposTipo();
+  desenhar();
   const alvo = tipo === 'Circular' ? centro : (pontos[0] || centro);
   if (alvo) mapa.setView(alvo, 15);
   form.scrollIntoView({ behavior: 'smooth' });
+}
+function mostrarCamposEditar() {
+  document.getElementById('so-editar').style.display = editar === null ? 'none' : 'block';
 }
 function novo() {
   form.reset();
   editar = null;
   centro = [...CENTRO_INICIAL];
   pontos = [];
+  const d = proximasDatas({});
+  form.inicio.value = d.inicio;
+  form.fim.value = d.fim;
+  mostrarCamposEditar();
   atualizarCamposTipo();
+  desenhar();
 }
 document.getElementById('limpar').onclick = novo;
 
@@ -1074,8 +1090,7 @@ inputLogo.onchange = e => {
   e.target.value = '';
 };
 
-atualizarCamposTipo();
-desenhar();
+novo();
 </script>
 </body>
 </html>
