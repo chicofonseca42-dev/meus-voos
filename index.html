@@ -139,6 +139,11 @@
     padding: 6px 10px;
     font-size: 13px;
   }
+  .vertice { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 3px solid #15803d; color: #111; font: 700 12px/20px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 5px rgba(0,0,0,.55); cursor: grab; }
+  .meio { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: copy; }
+  .meio i { display: block; width: 11px; height: 11px; border-radius: 50%; background: rgba(255,255,255,.8); border: 2px solid #334155; }
+  details.mais { margin-top: 10px; }
+  details.mais summary { cursor: pointer; font-size: 14px; }
   #aviso { position: fixed; bottom: 16px; left: 16px; right: 16px; text-align: center; background: #1f7a45; color: #fff; padding: 10px; border-radius: 8px; display: none; z-index: 4000; }
 </style>
 </head>
@@ -180,7 +185,7 @@
         </select>
       </label>
       <div id="bloco-circular">
-        <label>Raio (metros) <input name="raio" type="number" min="10" value="500"></label>
+        <label>Raio (metros) <input name="raio" type="number" min="10" value="2500"></label>
         <label>Coordenadas do centro <input name="coords" placeholder="41.7400000, -7.4700000"></label>
       </div>
       <div id="bloco-pontos" style="display:none;">
@@ -193,23 +198,28 @@
       <label>Altura (metros) <input name="altura" type="number" min="1" max="120" value="50" required></label>
       <label>Data de início <input name="inicio" type="date" required></label>
       <label>Data de fim <input name="fim" type="date" required></label>
-      <label>Drone (parte do nome na e-AAN)
-        <select name="drone" id="droneSelect">
-          <option value="MINI 4 PRO" selected>MINI 4 PRO</option>
-          <option value="NEO 2">NEO 2</option>
-        </select>
-      </label>
-      <label>Período horário <select name="periodo"><option>Do nascer ao pôr do sol</option><option>Intervalo horário</option></select></label>
-      <label>Tipo de recolha <select name="recolha"><option>Fotografia/ Filmagem / photography / filming</option><option>Ortofotos / Orthophotos</option><option>Outros/Other</option><option>Sensores Não Óticos / Non-optical Sensors</option></select></label>
-      <label>Finalidade <textarea name="finalidade">Filmagens desta área para memória futura</textarea></label>
-      <label>Entidade destinatária <textarea name="entidade">O Próprio</textarea></label>
-      <label>Divulgação das imagens <textarea name="imagens"></textarea></label>
-      <label>Estado
-        <select name="estado">
-          <option>Por submeter</option><option>Submetida</option><option>Deferida</option><option>Indeferida</option>
-        </select>
-      </label>
-      <label>Número do pedido <input name="numero"></label>
+      <details class="mais" id="mais-opcoes">
+        <summary>Mais opções (período, recolha, finalidade, entidade, divulgação)</summary>
+        <label>Período horário <select name="periodo"><option>Do nascer ao pôr do sol</option><option>Intervalo horário</option></select></label>
+        <label>Tipo de recolha <select name="recolha"><option>Fotografia/ Filmagem / photography / filming</option><option>Ortofotos / Orthophotos</option><option>Outros/Other</option><option>Sensores Não Óticos / Non-optical Sensors</option></select></label>
+        <label>Finalidade <textarea name="finalidade">Filmagens desta área para memória futura</textarea></label>
+        <label>Entidade destinatária <textarea name="entidade">O Próprio</textarea></label>
+        <label>Divulgação das imagens <textarea name="imagens"></textarea></label>
+      </details>
+      <div id="so-editar" style="display:none;">
+        <label>Estado
+          <select name="estado">
+            <option>Por submeter</option><option>Submetida</option><option>Deferida</option><option>Indeferida</option>
+          </select>
+        </label>
+        <label>Número do pedido <input name="numero"></label>
+        <label>Drone (a e-AAN recebe sempre os dois)
+          <select name="drone" id="droneSelect">
+            <option value="MINI 4 PRO" selected>MINI 4 PRO</option>
+            <option value="NEO 2">NEO 2</option>
+          </select>
+        </label>
+      </div>
       <button type="submit">Guardar zona</button>
       <button type="button" class="claro" id="limpar">Nova zona</button>
     </form>
@@ -229,7 +239,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const CHAVE = 'meus-voos';
-const CENTRO_INICIAL = [41.74, -7.47];
+const CENTRO_INICIAL = [41.7331949, -7.4949957];
 const COR_ALERTA = '#dc2626';
 const CORES_TIPO = {
   Circular: '#1d4ed8',
@@ -356,4 +366,731 @@ const iconePinoVermelho = L.divIcon({
   html: '<svg width="32" height="44" viewBox="0 0 30 42" xmlns="http://www.w3.org/2000/svg" style="display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.45));cursor:grab;"><path d="M15 0C6.716 0 0 6.716 0 15c0 11.25 15 27 15 27s15-15.75 15-27C30 6.716 23.284 0 15 0z" fill="#dc2626" stroke="#991b1b" stroke-width="1"/><circle cx="15" cy="14.5" r="5.5" fill="#7f1d1d"/></svg>'
 });
 
-const marcador
+const marcadorCentro = L.marker(CENTRO_INICIAL, {
+  draggable: true,
+  icon: iconePinoVermelho,
+  zIndexOffset: 2000
+}).addTo(mapa);
+
+marcadorCentro.on('drag', () => {
+  const pos = marcadorCentro.getLatLng();
+  centro = [pos.lat, pos.lng];
+  form.coords.value = texto(centro);
+});
+
+marcadorCentro.on('dragend', () => {
+  const pos = marcadorCentro.getLatLng();
+  centro = [pos.lat, pos.lng];
+  form.coords.value = texto(centro);
+});
+
+function tipoDaZona(z) {
+  return z.tipoArea || (Array.isArray(z.pontos) && z.pontos.length ? 'Poligonal' : 'Circular');
+}
+
+function corDoTipo(tipo) {
+  return CORES_TIPO[tipo] || '#16364f';
+}
+
+function corDaZona(z, tipo) {
+  if (z.estado === 'Por submeter') return COR_POR_SUBMETER;
+  if (z.estado === 'Submetida') return COR_SUBMETIDA;
+  return corDoTipo(tipo);
+}
+
+function corDoEstado(estado) {
+  return CORES_ESTADO[estado] || '#475569';
+}
+
+function centroDaZona(z) {
+  if (Array.isArray(z.centro) && z.centro.length === 2) return z.centro.map(Number);
+  if (Array.isArray(z.pontos) && z.pontos.length) {
+    const lat = z.pontos.reduce((s, p) => s + Number(p[0]), 0) / z.pontos.length;
+    const lng = z.pontos.reduce((s, p) => s + Number(p[1]), 0) / z.pontos.length;
+    return [lat, lng];
+  }
+  return [...CENTRO_INICIAL];
+}
+
+function atualizarCamposTipo() {
+  const tipo = tipoSelect.value;
+  const circular = tipo === 'Circular';
+  blocoCircular.style.display = circular ? 'block' : 'none';
+  blocoPontos.style.display = circular ? 'none' : 'block';
+  form.raio.required = circular;
+  if (circular) {
+    if (!centro) centro = [...CENTRO_INICIAL];
+    form.coords.value = texto(centro);
+    instrucaoMapa.textContent = 'Arrasta o pino vermelho para escolher o centro da zona.';
+  } else if (tipo === 'Poligonal') {
+    instrucaoMapa.textContent = 'Clica no mapa para adicionar pontos (mín. 3). Arrasta os círculos para mudar a forma. Clica em qualquer sítio da linha (ou arrasta o ponto pequeno a meio) para acrescentar um ponto. Duplo clique num ponto apaga-o.';
+  } else {
+    instrucaoMapa.textContent = 'Clica no mapa para adicionar pontos (mín. 2). Arrasta os círculos para mudar a rota. Clica em qualquer sítio da linha (ou arrasta o ponto pequeno a meio) para acrescentar um ponto. Duplo clique num ponto apaga-o.';
+  }
+  marcar();
+}
+
+function lerPontosTexto() {
+  const linhas = pontosTextarea.value.replaceAll('\r', '').split('\n').map(l => l.trim()).filter(Boolean);
+  const res = [];
+  for (const l of linhas) {
+    const partes = l.replaceAll(';', ',').replaceAll(' ', ',').split(',').map(s => Number(s.trim())).filter(Number.isFinite);
+    if (partes.length >= 2 && Math.abs(partes[0]) <= 90 && Math.abs(partes[1]) <= 180) {
+      res.push([partes[0], partes[1]]);
+    }
+  }
+  pontos = res;
+  marcar();
+}
+
+let formaLayer = null;
+const textoPontos = () => pontos.map(texto).join('\n');
+const iconeMeio = L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12], html: '<div class="meio"><i></i></div>' });
+const iconeVertice = (n, cor) => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: '<div class="vertice" style="border-color:' + cor + '">' + n + '</div>' });
+
+function desenharForma(tipo, cor) {
+  if (formaLayer) { escolha.removeLayer(formaLayer); formaLayer = null; }
+  if (pontos.length < 2) return;
+  formaLayer = (tipo === 'Poligonal' && pontos.length >= 3)
+    ? L.polygon(pontos, { color: cor, fillColor: cor, fillOpacity: 0.22, interactive: false })
+    : L.polyline(pontos, { color: cor, weight: 3, interactive: false });
+  formaLayer.addTo(escolha);
+}
+
+function moverPonto(idx, latlng) {
+  pontos[idx] = [latlng.lat, latlng.lng];
+  if (formaLayer) formaLayer.setLatLngs(pontos);
+  pontosTextarea.value = textoPontos();
+}
+
+function marcar() {
+  escolha.clearLayers();
+  formaLayer = null;
+  const tipo = tipoSelect.value;
+  const cor = corDoTipo(tipo);
+  if (tipo === 'Circular') {
+    if (!centro) centro = [...CENTRO_INICIAL];
+    marcadorCentro.setLatLng(centro);
+    if (!mapa.hasLayer(marcadorCentro)) {
+      marcadorCentro.addTo(mapa);
+    }
+  } else {
+    if (mapa.hasLayer(marcadorCentro)) {
+      mapa.removeLayer(marcadorCentro);
+    }
+    desenharForma(tipo, cor);
+
+    // clicar em qualquer ponto de uma linha cria um ponto novo nesse sítio
+    const n = pontos.length;
+    const lados = n < 2 ? 0 : (tipo === 'Poligonal' && n >= 3 ? n : n - 1);
+    for (let i = 0; i < lados; i++) {
+      const a = pontos[i], b = pontos[(i + 1) % n];
+      L.polyline([a, b], { weight: 16, opacity: 0.01, bubblingMouseEvents: false })
+        .on('click', ev => {
+          const c = L.LineUtil.closestPointOnSegment(mapa.latLngToLayerPoint(ev.latlng), mapa.latLngToLayerPoint(a), mapa.latLngToLayerPoint(b));
+          const ll = mapa.layerPointToLatLng(c);
+          pontos.splice(i + 1, 0, [ll.lat, ll.lng]);
+          marcar();
+        })
+        .addTo(escolha);
+    }
+    // pontos a meio de cada lado: arrastar cria um ponto novo
+    for (let i = 0; i < lados; i++) {
+      const a = pontos[i], b = pontos[(i + 1) % n];
+      const meio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const mm = L.marker(meio, { draggable: true, icon: iconeMeio, zIndexOffset: 500 }).addTo(escolha);
+      mm.on('dragstart', () => { pontos.splice(i + 1, 0, [meio[0], meio[1]]); });
+      mm.on('drag', () => moverPonto(i + 1, mm.getLatLng()));
+      mm.on('dragend', () => setTimeout(marcar, 0));
+      mm.on('click', () => {}); // evita que o clique chegue ao mapa e crie um ponto no fim
+    }
+
+    // vértices: arrastar muda a posição, duplo clique (ou botão direito) apaga
+    pontos.forEach((p, idx) => {
+      const m = L.marker(p, { draggable: true, icon: iconeVertice(idx + 1, cor), zIndexOffset: 1000 }).addTo(escolha);
+      m.on('drag', () => moverPonto(idx, m.getLatLng()));
+      m.on('dragend', () => setTimeout(marcar, 0));
+      m.on('click', () => {}); // evita que o clique chegue ao mapa e crie um ponto no fim
+      const apagar = () => { pontos.splice(idx, 1); marcar(); };
+      m.on('dblclick', apagar);
+      m.on('contextmenu', apagar);
+    });
+    pontosTextarea.value = textoPontos();
+  }
+}
+
+mapa.on('click', e => {
+  if (tipoSelect.value === 'Circular') return;
+  const latlng = [e.latlng.lat, e.latlng.lng];
+  pontos.push(latlng);
+  marcar();
+});
+
+form.coords.addEventListener('change', () => {
+  const n = form.coords.value.split(',').map(Number);
+  if (n.length !== 2 || !n.every(Number.isFinite) || Math.abs(n[0]) > 90 || Math.abs(n[1]) > 180) return avisar('Coordenadas inválidas');
+  centro = n;
+  marcar();
+  mapa.setView(centro, 15);
+});
+tipoSelect.addEventListener('change', atualizarCamposTipo);
+pontosTextarea.addEventListener('change', lerPontosTexto);
+
+document.getElementById('desfazer-ponto').onclick = () => {
+  if (pontos.length) {
+    pontos.pop();
+    marcar();
+  }
+};
+document.getElementById('limpar-pontos').onclick = () => {
+  pontos = [];
+  pontosTextarea.value = '';
+  marcar();
+};
+
+function situacao(z) {
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  const dias = Math.round((new Date(z.fim) - new Date(hoje)) / 86400000);
+  if (z.estado === 'Indeferida') return 'Indeferida';
+  if (dias < 0) return 'Expirada';
+  if (z.estado === 'Por submeter') return 'Por submeter';
+  if (z.estado === 'Submetida') return 'Submetida';
+  if (z.inicio > hoje) return 'Aprovada, começa a ' + data(z.inicio);
+  if (dias <= 12) return 'A terminar: faltam ' + dias + ' dias';
+  return 'Ativa';
+}
+const data = d => d.split('-').reverse().join('/');
+
+const hojeISO = () => new Date().toLocaleDateString('sv-SE');
+const somar = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+const entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+
+const submetidosHoje = () => zonas.flatMap(z => [z, ...(z.pedidos || [])]).filter(p => p.submetidoEm === hojeISO()).length;
+
+function validarDatas(inicio, fim) {
+  if (!inicio || !fim) return 'Indica as datas de início e fim';
+  if (fim < inicio) return 'A data de fim é anterior ao início';
+  if (inicio.slice(0, 4) !== fim.slice(0, 4)) return 'O pedido tem de começar e acabar no mesmo ano';
+  if (entre(inicio, fim) > 29) return 'Cada pedido tem no máximo 30 dias';
+  return '';
+}
+
+function validarGeometria(tipo, c, pts) {
+  if (tipo === 'Circular') {
+    if (!Array.isArray(c) || c.length !== 2) return 'Arrasta o pino vermelho no mapa para escolher o centro';
+    return '';
+  }
+  if (tipo === 'Poligonal' && pts.length < 3) return 'Uma área Poligonal precisa de pelo menos 3 pontos';
+  if (tipo === 'Rota' && pts.length < 2) return 'Uma área Rota precisa de pelo menos 2 pontos';
+  return '';
+}
+
+function proximasDatas(z) {
+  const minimo = somar(hojeISO(), 10);
+  const refs = [z, ...(z.pendentes || [])].filter(p => p.estado !== 'Indeferida' && p.fim);
+  const ultimoFim = refs.length ? refs.map(p => p.fim).sort().at(-1) : '';
+  let inicio = ultimoFim && somar(ultimoFim, 1) > minimo ? somar(ultimoFim, 1) : minimo;
+  const fimAno = inicio.slice(0, 4) + '-12-31';
+  return { inicio, fim: somar(inicio, 29) < fimAno ? somar(inicio, 29) : fimAno };
+}
+
+function adicionarPendente(z) {
+  z.pendentes = z.pendentes || [];
+  const d = proximasDatas(z);
+  z.pendentes.push({ id: Date.now() + Math.random(), inicio: d.inicio, fim: d.fim });
+  gravar();
+  desenhar();
+  avisar('Pedido preparado: ajusta as datas se quiseres');
+}
+
+function submeterPendente(z, idx) {
+  const p = z.pendentes[idx];
+  const erro = validarDatas(p.inicio, p.fim);
+  if (erro) return avisar(erro);
+  if (z.estado !== 'Por submeter') {
+    z.pedidos = [{ numero: z.numero, inicio: z.inicio, fim: z.fim, estado: z.estado, submetidoEm: z.submetidoEm }, ...(z.pedidos || [])];
+  }
+  z.inicio = p.inicio;
+  z.fim = p.fim;
+  z.numero = '';
+  z.estado = 'Submetida';
+  z.submetidoEm = hojeISO();
+  z.pendentes.splice(idx, 1);
+  gravar();
+  desenhar();
+  avisar('Pedido marcado como submetido');
+}
+
+function passarAoSeguinte(z, datas) {
+  if (z.estado !== 'Por submeter') {
+    z.pedidos = [{ numero: z.numero, inicio: z.inicio, fim: z.fim, estado: z.estado, submetidoEm: z.submetidoEm }, ...(z.pedidos || [])];
+    z.numero = '';
+    z.estado = 'Por submeter';
+    delete z.submetidoEm;
+  }
+  Object.assign(z, datas);
+  gravar(); desenhar();
+}
+
+function republicar(z) {
+  if (submetidosHoje() >= 3) return avisar('Já fizeste 3 pedidos hoje. Tenta amanhã.');
+  const d = proximasDatas(z);
+  if (!confirm('Pedir ' + z.nome + ' de ' + data(d.inicio) + ' a ' + data(d.fim) + '?')) return;
+  passarAoSeguinte(z, d);
+  abrirEAAN(z);
+}
+
+function abrirEAAN(z, overrideDatas, overrideDrone) {
+  const tipoArea = tipoDaZona(z);
+  const pts = Array.isArray(z.pontos) ? z.pontos : [];
+  const erroGeom = validarGeometria(tipoArea, z.centro, pts);
+  if (erroGeom) return avisar(erroGeom);
+
+  const inicio = overrideDatas?.inicio || z.inicio;
+  const fim = overrideDatas?.fim || z.fim;
+  const droneEscolhido = overrideDrone || z.drone || 'MINI 4 PRO';
+  const dados = {
+    distrito: z.distrito, concelho: z.concelho, inicio, fim,
+    tipoArea,
+    drone: droneEscolhido, periodo: z.periodo, recolha: z.recolha,
+    finalidade: z.finalidade, entidade: z.entidade, imagens: z.imagens,
+    centro: centroDaZona(z), pontos: pts, raio: z.raio, altura: z.altura || 50
+  };
+  window.open('https://imagensaereas.aan.pt/operators-areas-add#meusvoos=' + encodeURIComponent(JSON.stringify(dados)), '_blank', 'noopener,noreferrer');
+}
+
+function alertas() {
+  const area = document.getElementById('alertas');
+  area.textContent = '';
+  criar('div', 'Pedidos hoje: ' + submetidosHoje() + ' de 3', area).className = 'caixa';
+  for (const z of zonas) {
+    const dias = entre(hojeISO(), z.fim);
+    const qtdPend = (z.pendentes || []).length;
+    let texto = '';
+    if (z.estado === 'Por submeter') texto = z.nome + ': tens um pedido por submeter, com início a ' + data(z.inicio);
+    else if (qtdPend > 0) texto = z.nome + ': tens ' + qtdPend + ' pedido(s) preparado(s) por submeter.';
+    else if (dias < 0) texto = z.nome + ': o último pedido terminou a ' + data(z.fim);
+    else if (dias <= 12) texto = z.nome + ': termina em ' + dias + ' dias. Prepara o próximo pedido.';
+    if (!texto) continue;
+    const el = criar('div', texto, area);
+    el.className = 'caixa zona';
+    el.style.borderColor = COR_ALERTA;
+  }
+}
+
+async function copiar(texto) {
+  try { await navigator.clipboard.writeText(texto); }
+  catch {
+    const t = document.createElement('textarea');
+    t.value = texto;
+    document.body.append(t);
+    t.select();
+    document.execCommand('copy');
+    t.remove();
+  }
+  avisar('Copiado');
+}
+
+function criar(tag, texto, pai) {
+  const el = document.createElement(tag);
+  el.textContent = texto;
+  pai.append(el);
+  return el;
+}
+function botao(texto, pai, acao) {
+  const b = criar('button', texto, pai);
+  b.className = 'claro';
+  b.onclick = acao;
+  return b;
+}
+
+function desenhar() {
+  const lista = document.getElementById('lista');
+  lista.textContent = '';
+  camada.clearLayers();
+  alertas();
+  if (!zonas.length) criar('p', 'Ainda não tens zonas.', lista);
+  for (const z of [...zonas].sort((a, b) => a.fim.localeCompare(b.fim))) {
+    const tipo = tipoDaZona(z);
+    const pts = Array.isArray(z.pontos) ? z.pontos : [];
+    const c = centroDaZona(z);
+    const corTipo = corDoTipo(tipo);
+    const cor = corDaZona(z, tipo);
+    const textoSit = situacao(z);
+
+    if (editar === z.id && tipo !== 'Circular') {
+      // esta forma está a ser editada no mapa (círculos que se arrastam)
+    } else if (tipo === 'Circular') {
+      L.circle(c, { radius: Number(z.raio) || 500, color: cor, fillColor: cor, fillOpacity: 0.18 })
+        .bindTooltip(document.createTextNode(z.nome)).addTo(camada);
+    } else if (pts.length >= 2) {
+      if (tipo === 'Poligonal' && pts.length >= 3) {
+        L.polygon(pts, { color: cor, fillColor: cor, fillOpacity: 0.22 })
+          .bindTooltip(document.createTextNode(z.nome)).addTo(camada);
+      } else {
+        L.polyline(pts, { color: cor, weight: 3 })
+          .bindTooltip(document.createTextNode(z.nome)).addTo(camada);
+      }
+    }
+
+    const caixa = criar('div', '', lista);
+    caixa.className = 'caixa zona';
+    caixa.style.borderColor = cor;
+
+    const topo = criar('div', '', caixa);
+    topo.className = 'zona-topo';
+    const tituloEsq = criar('div', '', topo);
+    criar('strong', z.nome, tituloEsq);
+    if (z.estado === 'Por submeter' || z.estado === 'Submetida') {
+      const estBadge = criar('span', z.estado, tituloEsq);
+      estBadge.className = 'etiqueta-estado';
+      estBadge.style.backgroundColor = corDoEstado(z.estado);
+    }
+    const badge = criar('span', tipo, topo);
+    badge.className = 'etiqueta-tipo';
+    badge.style.backgroundColor = corTipo;
+
+    criar('small', textoSit + (tipo === 'Circular' ? ' · ' + z.raio + ' m' : ' · ' + pts.length + ' pts'), caixa);
+    criar('small', data(z.inicio) + ' a ' + data(z.fim) + (z.numero ? ' · N.º ' + z.numero : ''), caixa);
+
+    function blocoAbrirEAAN(pai, onAbrir) {
+      const btnAbrir = document.createElement('button');
+      btnAbrir.type = 'button';
+      btnAbrir.textContent = 'Abrir na e-AAN';
+      btnAbrir.onclick = () => onAbrir();
+      pai.append(btnAbrir);
+      return btnAbrir;
+    }
+
+    botao('+ Preparar pedido', caixa, () => adicionarPendente(z));
+    botao('Republicar', caixa, () => republicar(z));
+    if (z.estado === 'Por submeter') {
+      blocoAbrirEAAN(caixa, () => abrirEAAN(z));
+      botao('Já submeti', caixa, () => {
+        z.estado = 'Submetida'; z.submetidoEm = hojeISO(); gravar(); desenhar();
+      });
+    } else {
+      if (z.estado === 'Submetida') {
+        botao('Mover p/ histórico', caixa, () => {
+          if (!confirm('Mover ' + data(z.inicio) + ' a ' + data(z.fim) + ' para o histórico?')) return;
+          z.pedidos = [{ numero: z.numero, inicio: z.inicio, fim: z.fim, estado: z.estado, submetidoEm: z.submetidoEm, drone: z.drone }, ...(z.pedidos || [])];
+          if (Array.isArray(z.pendentes) && z.pendentes.length) {
+            const seguinte = z.pendentes.shift();
+            z.inicio = seguinte.inicio;
+            z.fim = seguinte.fim;
+          } else {
+            const prox = proximasDatas(z);
+            z.inicio = prox.inicio;
+            z.fim = prox.fim;
+          }
+          z.numero = '';
+          z.estado = 'Por submeter';
+          delete z.submetidoEm;
+          gravar();
+          desenhar();
+          avisar('Movido para o histórico');
+        });
+      }
+    }
+    botao('Editar', caixa, () => abrir(z));
+    botao('Apagar', caixa, () => {
+      if (!confirm('Apagar a zona ' + z.nome + '?')) return;
+      zonas = zonas.filter(x => x.id !== z.id);
+      if (editar === z.id) novo();
+      gravar(); desenhar();
+    });
+
+    if (z.pendentes?.length) {
+      const boxPend = criar('div', '', caixa);
+      boxPend.className = 'pendente';
+      const pendTopo = criar('div', '', boxPend);
+      pendTopo.className = 'pendente-titulo';
+      criar('strong', 'Pedidos preparados por submeter (' + z.pendentes.length + ')', pendTopo);
+      const pendBadge = criar('span', 'Por submeter', pendTopo);
+      pendBadge.className = 'pendente-badge';
+      z.pendentes.forEach((p, idx) => {
+        const item = criar('div', '', boxPend);
+        item.className = 'pendente-item';
+
+        const linhaDatas = criar('div', '', item);
+        linhaDatas.className = 'datas-inline';
+
+        const inpIni = document.createElement('input');
+        inpIni.type = 'date';
+        inpIni.value = p.inicio;
+
+        const sep = document.createElement('span');
+        sep.textContent = 'a';
+
+        const inpFim = document.createElement('input');
+        inpFim.type = 'date';
+        inpFim.value = p.fim;
+
+        inpIni.onchange = () => {
+          p.inicio = inpIni.value;
+          if (!p.fim || p.fim < p.inicio) {
+            const fimAno = p.inicio.slice(0, 4) + '-12-31';
+            p.fim = somar(p.inicio, 29) < fimAno ? somar(p.inicio, 29) : fimAno;
+            inpFim.value = p.fim;
+          }
+          const erro = validarDatas(p.inicio, p.fim);
+          if (erro) avisar(erro);
+          gravar();
+          desenhar();
+        };
+        inpFim.onchange = () => {
+          p.fim = inpFim.value;
+          const erro = validarDatas(p.inicio, p.fim);
+          if (erro) avisar(erro);
+          gravar();
+          desenhar();
+        };
+
+        linhaDatas.append(inpIni, sep, inpFim);
+
+        blocoAbrirEAAN(item, () => {
+          const erro = validarDatas(p.inicio, p.fim);
+          if (erro) return avisar(erro);
+          abrirEAAN(z, p);
+        });
+        botao('Já submeti', item, () => submeterPendente(z, idx));
+        botao('Copiar data', item, () => copiar(p.inicio.replaceAll('-', '/') + ' até ' + p.fim.replaceAll('-', '/')));
+        botao('Remover', item, () => {
+          if (!confirm('Remover este pedido preparado?')) return;
+          z.pendentes.splice(idx, 1);
+          gravar();
+          desenhar();
+        });
+      });
+    }
+
+    if (z.pedidos?.length) {
+      const hist = criar('details', '', caixa);
+      criar('summary', 'Histórico (' + z.pedidos.length + ')', hist);
+      z.pedidos.forEach((p, i) => {
+        const corHist = corDoEstado(p.estado);
+        const linha = criar('div', '', hist);
+        linha.className = 'hist-item';
+        linha.style.borderLeftColor = corHist;
+
+        const textoHist = criar('span', data(p.inicio) + ' a ' + data(p.fim) + (p.drone ? ' · ' + p.drone : '') + ' · ' + (p.numero || 'sem número') + ' ', linha);
+        const badgeHist = criar('span', p.estado || 'Sem estado', textoHist);
+        badgeHist.className = 'hist-badge';
+        badgeHist.style.backgroundColor = corHist;
+
+        const acoesHist = criar('span', '', linha);
+        if (p.estado === 'Submetida') {
+          for (const estado of ['Deferida', 'Indeferida']) botao(estado, acoesHist, () => { p.estado = estado; gravar(); desenhar(); });
+        }
+        botao('Editar', acoesHist, () => {
+          if (linha.querySelector('.hist-edit-box')) return;
+          const editBox = document.createElement('div');
+          editBox.className = 'hist-edit-box';
+
+          const grid = document.createElement('div');
+          grid.className = 'hist-edit-grid';
+
+          const eIni = document.createElement('input');
+          eIni.type = 'date';
+          eIni.value = p.inicio || '';
+
+          const sepE = document.createElement('span');
+          sepE.textContent = 'a';
+
+          const eFim = document.createElement('input');
+          eFim.type = 'date';
+          eFim.value = p.fim || '';
+
+          const eNum = document.createElement('input');
+          eNum.type = 'text';
+          eNum.placeholder = 'N.º pedido';
+          eNum.value = p.numero || '';
+
+          const eEst = document.createElement('select');
+          ['Por submeter', 'Submetida', 'Deferida', 'Indeferida'].forEach(st => {
+            const opt = document.createElement('option');
+            opt.value = st;
+            opt.textContent = st;
+            if (p.estado === st) opt.selected = true;
+            eEst.append(opt);
+          });
+
+          grid.append(eIni, sepE, eFim, eNum, eEst);
+          editBox.append(grid);
+
+          const btnGuardar = document.createElement('button');
+          btnGuardar.type = 'button';
+          btnGuardar.textContent = 'Guardar';
+          btnGuardar.onclick = () => {
+            const erro = validarDatas(eIni.value, eFim.value);
+            if (erro) return avisar(erro);
+            p.inicio = eIni.value;
+            p.fim = eFim.value;
+            p.numero = eNum.value.trim();
+            p.estado = eEst.value;
+            gravar();
+            desenhar();
+            avisar('Histórico atualizado');
+          };
+
+          const btnCancelar = document.createElement('button');
+          btnCancelar.type = 'button';
+          btnCancelar.className = 'claro';
+          btnCancelar.textContent = 'Cancelar';
+          btnCancelar.onclick = () => editBox.remove();
+
+          editBox.append(btnGuardar, btnCancelar);
+          linha.append(editBox);
+        });
+        botao('Remover', acoesHist, () => {
+          if (!confirm('Remover este pedido do histórico?')) return;
+          z.pedidos.splice(i, 1); gravar(); desenhar();
+        });
+      });
+    }
+  }
+}
+
+function abrir(z) {
+  const tipo = tipoDaZona(z);
+  const droneSel = form.elements.drone;
+  if (droneSel && z.drone && ![...droneSel.options].some(o => o.value === z.drone)) {
+    const opt = document.createElement('option');
+    opt.value = z.drone;
+    opt.textContent = z.drone;
+    droneSel.append(opt);
+  }
+  for (const campo of form.elements) {
+    if (!campo.name) continue;
+    if (campo.name === 'tipoArea') campo.value = tipo;
+    else campo.value = z[campo.name] || campo.defaultValue || '';
+    if (campo.tagName === 'SELECT' && campo.selectedIndex < 0) campo.selectedIndex = 0;
+  }
+  editar = z.id;
+  mostrarCamposEditar();
+  centro = Array.isArray(z.centro) && z.centro.length === 2 ? z.centro.map(Number) : [...CENTRO_INICIAL];
+  pontos = Array.isArray(z.pontos) ? z.pontos.map(p => [Number(p[0]), Number(p[1])]) : [];
+  if (centro) form.coords.value = texto(centro);
+  atualizarCamposTipo();
+  desenhar();
+  const alvo = tipo === 'Circular' ? centro : (pontos[0] || centro);
+  if (alvo) mapa.setView(alvo, 15);
+  form.scrollIntoView({ behavior: 'smooth' });
+}
+function mostrarCamposEditar() {
+  document.getElementById('so-editar').style.display = editar === null ? 'none' : 'block';
+}
+function novo() {
+  form.reset();
+  editar = null;
+  centro = [...CENTRO_INICIAL];
+  pontos = [];
+  const d = proximasDatas({});
+  form.inicio.value = d.inicio;
+  form.fim.value = d.fim;
+  mostrarCamposEditar();
+  atualizarCamposTipo();
+  desenhar();
+}
+document.getElementById('limpar').onclick = novo;
+
+form.onsubmit = e => {
+  e.preventDefault();
+  const tipoArea = tipoSelect.value;
+  if (tipoArea !== 'Circular') lerPontosTexto();
+  const ptsCopia = pontos.map(p => [Number(p[0]), Number(p[1])]);
+  const centroFinal = tipoArea === 'Circular'
+    ? centro
+    : (ptsCopia.length
+        ? [
+            ptsCopia.reduce((s, p) => s + p[0], 0) / ptsCopia.length,
+            ptsCopia.reduce((s, p) => s + p[1], 0) / ptsCopia.length
+          ]
+        : centro);
+
+  const erroGeom = validarGeometria(tipoArea, centroFinal, ptsCopia);
+  if (erroGeom) return avisar(erroGeom);
+
+  const z = Object.fromEntries(new FormData(form));
+  const erro = validarDatas(z.inicio, z.fim);
+  if (erro) return avisar(erro);
+
+  z.tipoArea = tipoArea;
+  z.raio = Number(z.raio) || 500;
+  z.centro = centroFinal;
+  z.pontos = tipoArea === 'Circular' ? [] : ptsCopia;
+  delete z.coords;
+  delete z.pontosTexto;
+  z.id = editar ?? Date.now();
+  const antiga = zonas.find(x => x.id === z.id);
+  z.pedidos = antiga?.pedidos || [];
+  z.pendentes = antiga?.pendentes || [];
+  if (antiga?.submetidoEm) z.submetidoEm = antiga.submetidoEm;
+  if (antiga?.estado === 'Por submeter' && z.estado === 'Submetida') z.submetidoEm = hojeISO();
+  if (z.estado === 'Por submeter') delete z.submetidoEm;
+  zonas = zonas.filter(x => x.id !== z.id).concat(z);
+  gravar(); desenhar(); novo();
+  avisar('Zona guardada');
+};
+
+document.getElementById('exportar').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(zonas)], { type: 'application/json' }));
+  a.download = 'meus-voos.json';
+  a.click();
+};
+document.getElementById('importar').onchange = async e => {
+  try {
+    const novas = JSON.parse(await e.target.files[0].text());
+    const valida = z => z.nome && z.inicio && z.fim && (Array.isArray(z.centro) || Array.isArray(z.pontos));
+    if (!Array.isArray(novas) || !novas.every(valida)) throw new Error();
+    if (!confirm('Substituir as zonas atuais pela cópia?')) return;
+    zonas = novas;
+    gravar(); desenhar(); novo();
+  } catch { avisar('Ficheiro inválido'); }
+  e.target.value = '';
+};
+
+const CHAVE_LOGO = 'meus-voos-logo';
+const logoImg = document.getElementById('logo-img');
+const logoSvg = document.getElementById('logo-svg');
+const btnLogo = document.getElementById('btn-logo');
+const inputLogo = document.getElementById('input-logo');
+
+function aplicarLogo(dataUrl) {
+  if (dataUrl) {
+    logoImg.src = dataUrl;
+    logoImg.style.display = 'block';
+    logoSvg.style.display = 'none';
+  } else {
+    logoImg.removeAttribute('src');
+    logoImg.style.display = 'none';
+    logoSvg.style.display = 'block';
+  }
+}
+
+try {
+  const logoGuardado = localStorage.getItem(CHAVE_LOGO);
+  if (logoGuardado) aplicarLogo(logoGuardado);
+} catch {}
+
+btnLogo.onclick = () => inputLogo.click();
+inputLogo.onchange = e => {
+  const ficheiro = e.target.files?.[0];
+  if (!ficheiro) return;
+  const leitor = new FileReader();
+  leitor.onload = () => {
+    const resultado = String(leitor.result || '');
+    aplicarLogo(resultado);
+    try { localStorage.setItem(CHAVE_LOGO, resultado); }
+    catch { avisar('Logo aplicado (não coube no armazenamento local)'); }
+    avisar('Logo atualizado');
+  };
+  leitor.readAsDataURL(ficheiro);
+  e.target.value = '';
+};
+
+novo();
+</script>
+</body>
+</html>
