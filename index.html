@@ -480,7 +480,6 @@ function marcar() {
     }
     desenharForma(tipo, cor);
 
-    // clicar em qualquer ponto de uma linha cria um ponto novo nesse sítio
     const n = pontos.length;
     const lados = n < 2 ? 0 : (tipo === 'Poligonal' && n >= 3 ? n : n - 1);
     for (let i = 0; i < lados; i++) {
@@ -494,7 +493,6 @@ function marcar() {
         })
         .addTo(escolha);
     }
-    // pontos a meio de cada lado: arrastar cria um ponto novo
     for (let i = 0; i < lados; i++) {
       const a = pontos[i], b = pontos[(i + 1) % n];
       const meio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -502,15 +500,14 @@ function marcar() {
       mm.on('dragstart', () => { pontos.splice(i + 1, 0, [meio[0], meio[1]]); });
       mm.on('drag', () => moverPonto(i + 1, mm.getLatLng()));
       mm.on('dragend', () => setTimeout(marcar, 0));
-      mm.on('click', () => {}); // evita que o clique chegue ao mapa e crie um ponto no fim
+      mm.on('click', () => {});
     }
 
-    // vértices: arrastar muda a posição, duplo clique (ou botão direito) apaga
     pontos.forEach((p, idx) => {
       const m = L.marker(p, { draggable: true, icon: iconeVertice(idx + 1, cor), zIndexOffset: 1000 }).addTo(escolha);
       m.on('drag', () => moverPonto(idx, m.getLatLng()));
       m.on('dragend', () => setTimeout(marcar, 0));
-      m.on('click', () => {}); // evita que o clique chegue ao mapa e crie um ponto no fim
+      m.on('click', () => {});
       const apagar = () => { pontos.splice(idx, 1); marcar(); };
       m.on('dblclick', apagar);
       m.on('contextmenu', apagar);
@@ -741,7 +738,7 @@ function desenhar() {
     topo.className = 'zona-topo';
     const tituloEsq = criar('div', '', topo);
     criar('strong', z.nome, tituloEsq);
-    if (z.estado === 'Por submeter' || z.estado === 'Submetida') {
+    if (z.estado) {
       const estBadge = criar('span', z.estado, tituloEsq);
       estBadge.className = 'etiqueta-estado';
       estBadge.style.backgroundColor = corDoEstado(z.estado);
@@ -771,6 +768,18 @@ function desenhar() {
       });
     } else {
       if (z.estado === 'Submetida') {
+        botao('Deferida', caixa, () => {
+          z.estado = 'Deferida';
+          gravar();
+          desenhar();
+          avisar('Marcada como Deferida');
+        });
+        botao('Indeferida', caixa, () => {
+          z.estado = 'Indeferida';
+          gravar();
+          desenhar();
+          avisar('Marcada como Indeferida');
+        });
         botao('Mover p/ histórico', caixa, () => {
           if (!confirm('Mover ' + data(z.inicio) + ' a ' + data(z.fim) + ' para o histórico?')) return;
           z.pedidos = [{ numero: z.numero, inicio: z.inicio, fim: z.fim, estado: z.estado, submetidoEm: z.submetidoEm, drone: z.drone }, ...(z.pedidos || [])];
